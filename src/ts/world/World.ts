@@ -1,0 +1,909 @@
+import * as THREE from 'three';
+import * as CANNON from 'cannon';
+import Swal from 'sweetalert2';
+import * as $ from 'jquery';
+
+import { CameraOperator } from '../core/CameraOperator';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
+import { FXAAShader  } from 'three/examples/jsm/shaders/FXAAShader';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass';
+
+import { Detector } from '../../lib/utils/Detector';
+import { FrameCounter } from '../core/FrameCounter';
+import { SketchbookGUI } from '../core/SketchbookGUI';
+import { CannonDebugRenderer } from '../../lib/cannon/CannonDebugRenderer';
+import * as _ from 'lodash';
+
+import { InputManager } from '../core/InputManager';
+import * as Utils from '../core/FunctionLibrary';
+import { LoadingManager } from '../core/LoadingManager';
+import { InfoStack } from '../core/InfoStack';
+import { UIManager } from '../core/UIManager';
+import { IWorldEntity } from '../interfaces/IWorldEntity';
+import { IUpdatable } from '../interfaces/IUpdatable';
+import { EntityType } from '../enums/EntityType';
+import { Character } from '../characters/Character';
+import { Path } from './Path';
+import { CollisionGroups } from '../enums/CollisionGroups';
+import { BoxCollider } from '../physics/colliders/BoxCollider';
+import { TrimeshCollider } from '../physics/colliders/TrimeshCollider';
+import { Vehicle } from '../vehicles/Vehicle';
+import { Scenario } from './Scenario';
+import { Sky } from './Sky';
+import { Ocean } from './Ocean';
+import { RaceManager } from '../game/RaceManager';
+import { CarSpawner } from '../game/CarSpawner';
+import { LODManager } from '../game/LODManager';
+import { NetworkManager } from '../net/NetworkManager';
+import { MenuManager } from '../ui/MenuManager';
+
+export class World
+{
+	public renderer: THREE.WebGLRenderer;
+	public camera: THREE.PerspectiveCamera;
+	public composer: any;
+	public stats: FrameCounter;
+	public graphicsWorld: THREE.Scene;
+	public sky: Sky;
+	public physicsWorld: CANNON.World;
+	public parallelPairs: any[];
+	public physicsFrameRate: number;
+	public physicsFrameTime: number;
+	public physicsMaxPrediction: number;
+	public clock: THREE.Clock;
+	public renderDelta: number;
+	public logicDelta: number;
+	public requestDelta: number;
+	public sinceLastFrame: number;
+	public justRendered: boolean;
+	public params: any;
+	public inputManager: InputManager;
+	public cameraOperator: CameraOperator;
+	public timeScaleTarget: number = 1;
+	public console: InfoStack;
+	public cannonDebugRenderer: CannonDebugRenderer;
+	public fxaaPass: ShaderPass;
+	public bloomPass: UnrealBloomPass;
+	public raceManager: RaceManager;
+	public carSpawner: CarSpawner;
+	public lodManager: LODManager;
+	public networkManager: NetworkManager;
+	public menuManager: MenuManager;
+	public gui: SketchbookGUI;
+	public scenarios: Scenario[] = [];
+	public characters: Character[] = [];
+	public vehicles: Vehicle[] = [];
+	public paths: Path[] = [];
+	public scenarioGUIFolder: any;
+	public updatables: IUpdatable[] = [];
+	public menuVisible: boolean = true;
+
+	private lastScenarioID: string;
+	private dayNightPhase: number = 0;
+	private frameChannel: MessageChannel = null;
+	private shadowLastUpdate: number = 0;
+
+	constructor(worldScenePath?: any)
+	{
+		const scope = this;
+
+		// WebGL not supported
+		if (!Detector.webgl)
+		{
+			Swal.fire({
+				icon: 'warning',
+				title: 'WebGL compatibility',
+				text: 'This browser doesn\'t seem to have the required WebGL capabilities. The application may not work correctly.',
+				footer: '<a href="https://get.webgl.org/" target="_blank">Click here for more information</a>',
+				showConfirmButton: false,
+				buttonsStyling: false
+			});
+		}
+
+		// Renderer
+		this.renderer = new THREE.WebGLRenderer();
+		this.renderer.setPixelRatio(window.devicePixelRatio);
+		this.renderer.setSize(window.innerWidth, window.innerHeight);
+		this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+		this.renderer.toneMappingExposure = 1.0;
+		this.renderer.shadowMap.enabled = true;
+		this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+		this.generateHTML();
+
+		// H hides / shows the menus (keep canvas + HUD)
+		document.addEventListener('keydown', (event: KeyboardEvent) =>
+		{
+			if (event.code === 'KeyH' && !event.repeat)
+			{
+				event.preventDefault();
+				if (event.shiftKey && this.menuManager !== undefined) this.menuManager.showMenu();
+				else this.toggleMenu();
+			}
+		});
+
+		// Auto window resize
+		function onWindowResize(): void
+		{
+			scope.camera.aspect = window.innerWidth / window.innerHeight;
+			scope.camera.updateProjectionMatrix();
+			scope.renderer.setSize(window.innerWidth, window.innerHeight);
+			fxaaPass.uniforms['resolution'].value.set(1 / (window.innerWidth * pixelRatio), 1 / (window.innerHeight * pixelRatio));
+			scope.composer.setSize(window.innerWidth * pixelRatio, window.innerHeight * pixelRatio);
+		}
+		window.addEventListener('resize', onWindowResize, false);
+
+		// Three.js scene
+		this.graphicsWorld = new THREE.Scene();
+		this.camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1010);
+
+		// Passes
+		let renderPass = new RenderPass( this.graphicsWorld, this.camera );
+		let fxaaPass = new ShaderPass( FXAAShader );
+
+		// FXAA
+		let pixelRatio = this.renderer.getPixelRatio();
+		fxaaPass.material['uniforms'].resolution.value.x = 1 / ( window.innerWidth * pixelRatio );
+		fxaaPass.material['uniforms'].resolution.value.y = 1 / ( window.innerHeight * pixelRatio );
+
+		// Bloom
+		let bloomPass = new UnrealBloomPass(
+			new THREE.Vector2( window.innerWidth, window.innerHeight ),
+			0.25,	// strength
+			0.4,	// radius
+			0.85	// threshold
+		);
+		bloomPass.enabled = false;
+
+		// Composer
+		this.composer = new EffectComposer( this.renderer );
+		this.composer.addPass( renderPass );
+		this.composer.addPass( bloomPass );
+		this.composer.addPass( fxaaPass );
+
+		this.fxaaPass = fxaaPass;
+		this.bloomPass = bloomPass;
+
+		// Physics
+		this.physicsWorld = new CANNON.World();
+		this.physicsWorld.gravity.set(0, -9.81, 0);
+		this.physicsWorld.broadphase = new CANNON.SAPBroadphase(this.physicsWorld);
+		this.physicsWorld.solver.iterations = 10;
+		this.physicsWorld.allowSleep = true;
+
+		this.parallelPairs = [];
+		this.physicsFrameRate = 60;
+		this.physicsFrameTime = 1 / this.physicsFrameRate;
+		this.physicsMaxPrediction = this.physicsFrameRate;
+
+		// RenderLoop
+		this.clock = new THREE.Clock();
+		this.renderDelta = 0;
+		this.logicDelta = 0;
+		this.sinceLastFrame = 0;
+		this.justRendered = false;
+
+		// Stats (FPS, Frame time, Memory)
+		this.stats = new FrameCounter();
+		// Create right panel GUI
+		this.createParamsGUI(scope);
+
+		// Initialization
+		this.inputManager = new InputManager(this, this.renderer.domElement);
+		this.cameraOperator = new CameraOperator(this, this.camera, this.params.Mouse_Sensitivity);
+		this.sky = new Sky(this);
+		this.applyShadowSettings();
+		this.applyRestoredSettings();
+		this.applyPlayerVehicleCollisions();
+
+		// In-game console messages
+		this.console = new InfoStack();
+		this.registerUpdatable(this.console);
+
+		// Race mode (checkpoints, laps, positions, standings) for race scenarios
+		this.raceManager = new RaceManager(this);
+		this.registerUpdatable(this.raceManager);
+
+		// Car spawner (B / GUI): placement outline + spawn, mouse unlock
+		this.carSpawner = new CarSpawner(this);
+		this.registerUpdatable(this.carSpawner);
+
+		// Distance-based rendering + shadow LOD
+		this.lodManager = new LODManager(this);
+		this.registerUpdatable(this.lodManager);
+
+		// Accounts, lobbies, chat, voice + main menu
+		this.networkManager = new NetworkManager(this);
+		this.menuManager = new MenuManager(this, this.networkManager);
+		
+		// Load scene if path is supplied
+		if (worldScenePath !== undefined)
+		{
+			let loadingManager = new LoadingManager(this);
+			loadingManager.onFinishedCallback = () =>
+			{
+				this.update(1, 1);
+				this.setTimeScale(0);
+				UIManager.setUserInterfaceVisible(true);
+				this.menuManager.showMainMenu();
+			};
+			loadingManager.loadGLTF(worldScenePath, (gltf) =>
+				{
+					this.loadScene(loadingManager, gltf);
+				}
+			);
+		}
+		else
+		{
+			UIManager.setUserInterfaceVisible(true);
+			UIManager.setLoadingScreenVisible(false);
+			this.setTimeScale(0);
+			this.menuManager.showMainMenu();
+		}
+
+		this.render(this);
+	}
+
+	// Update
+	// Handles all logic updates.
+	public update(timeStep: number, unscaledTimeStep: number): void
+	{
+		this.updatePhysics(timeStep);
+
+		// Update registred objects
+		this.updatables.forEach((entity) => {
+			entity.update(timeStep, unscaledTimeStep);
+		});
+
+		// Lerp time scale
+		this.params.Time_Scale = THREE.MathUtils.lerp(this.params.Time_Scale, this.timeScaleTarget, 0.2);
+
+		// Optional day / night cycle
+		if (this.params.Day_Night_Cycle && this.sky !== undefined)
+		{
+			const cycleSpeed = this.params.Day_Night_Speed || 0.5;	// full cycles per minute
+			this.dayNightPhase += timeStep * cycleSpeed * (Math.PI * 2 / 60);
+
+			const elevation = 55 + 45 * Math.sin(this.dayNightPhase);
+			this.sky.phi = THREE.MathUtils.clamp(elevation, 5, 175);
+			this.sky.theta = (this.sky.theta + timeStep * 8) % 360;
+
+			// Keep GUI sliders in sync
+			this.params.Sun_Elevation = this.sky.phi;
+			this.params.Sun_Rotation = this.sky.theta;
+		}
+
+		// Physics debug
+		if (this.params.Debug_Physics) this.cannonDebugRenderer.update();
+	}
+
+	public updatePhysics(timeStep: number): void
+	{
+		// Step the physics world
+		this.physicsWorld.step(this.physicsFrameTime, timeStep);
+
+		this.characters.forEach((char) => {
+			if (this.isOutOfBounds(char.characterCapsule.body.position))
+			{
+				this.outOfBoundsRespawn(char.characterCapsule.body);
+			}
+		});
+
+		this.vehicles.forEach((vehicle) => {
+			if (this.isOutOfBounds(vehicle.rayCastVehicle.chassisBody.position))
+			{
+				let worldPos = new THREE.Vector3();
+				vehicle.spawnPoint.getWorldPosition(worldPos);
+				worldPos.y += 1;
+				this.outOfBoundsRespawn(vehicle.rayCastVehicle.chassisBody, Utils.cannonVector(worldPos));
+			}
+		});
+	}
+
+	public isOutOfBounds(position: CANNON.Vec3): boolean
+	{
+		let inside = position.x > -211.882 && position.x < 211.882 &&
+					position.z > -169.098 && position.z < 153.232 &&
+					position.y > 0.107;
+		let belowSeaLevel = position.y < 14.989;
+
+		return !inside && belowSeaLevel;
+	}
+
+	public outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void
+	{
+		let newPos = position || new CANNON.Vec3(0, 16, 0);
+		let newQuat = new CANNON.Quaternion(0, 0, 0, 1);
+
+		body.position.copy(newPos);
+		body.interpolatedPosition.copy(newPos);
+		body.quaternion.copy(newQuat);
+		body.interpolatedQuaternion.copy(newQuat);
+		body.velocity.setZero();
+		body.angularVelocity.setZero();
+	}
+
+	/**
+	 * Rendering loop.
+	 * Implements fps limiter and frame-skipping
+	 * Calls world's "update" function before rendering.
+	 * @param {World} world 
+	 */
+	public render(world: World): void
+	{
+		this.requestDelta = this.clock.getDelta();
+
+		this.scheduleNextFrame(world);
+
+		// Getting timeStep
+		let unscaledTimeStep = (this.requestDelta + this.renderDelta + this.logicDelta) ;
+		let timeStep = unscaledTimeStep * this.params.Time_Scale;
+		timeStep = Math.min(timeStep, 1 / 30);    // min 30 fps
+
+		// Logic
+		world.update(timeStep, unscaledTimeStep);
+
+		// Measuring logic time
+		this.logicDelta = this.clock.getDelta();
+
+		// Frame limiting
+		let interval = 1 / 60;
+		this.sinceLastFrame += this.requestDelta + this.renderDelta + this.logicDelta;
+		this.sinceLastFrame %= interval;
+
+		// Stats end
+		this.stats.end();
+		this.stats.begin();
+
+		// Actual rendering with FXAA / Bloom switches
+		if (this.fxaaPass !== undefined) this.fxaaPass.enabled = this.params.FXAA;
+		if (this.bloomPass !== undefined)
+		{
+			this.bloomPass.enabled = this.params.Bloom;
+			this.bloomPass.strength = THREE.MathUtils.clamp(this.params.Bloom_Strength || 0, 0, 0.45);
+		}
+
+		if (this.params.FXAA || this.params.Bloom) this.composer.render();
+		else this.renderer.render(this.graphicsWorld, this.camera);
+
+		// Measuring render time
+		this.renderDelta = this.clock.getDelta();
+	}
+
+	/**
+	 * Schedules the next rendering tick.
+	 * V-Sync on: align frames to the display refresh via requestAnimationFrame.
+	 * V-Sync off: render as soon as possible (no vsync-aligned pacing).
+	 * Note: browser/hardware vsync can't always be disabled from web content.
+	 */
+	private scheduleNextFrame(world: World): void
+	{
+		if (this.params.VSync === false)
+		{
+			// MessageChannel avoids browser timer clamping (~4 ms for setTimeout).
+			// Rendering itself remains subject to GPU / browser compositing limits;
+			// hardware vsync can't always be disabled from web content.
+			if (this.frameChannel === null || this.frameChannel === undefined) this.frameChannel = new MessageChannel();
+			this.frameChannel.port1.onmessage = () =>
+			{
+				world.render(world);
+			};
+			this.frameChannel.port2.postMessage(0);
+		}
+		else
+		{
+			requestAnimationFrame(() =>
+			{
+				world.render(world);
+			});
+		}
+	}
+
+	public setTimeScale(value: number): void
+	{
+		this.params.Time_Scale = value;
+		this.timeScaleTarget = value;
+	}
+
+	public add(worldEntity: IWorldEntity): void
+	{
+		worldEntity.addToWorld(this);
+		this.registerUpdatable(worldEntity);
+
+		const on = this.params.Player_Vehicle_Collisions !== false;
+		if (worldEntity instanceof Character) worldEntity.applyPlayerCollisionFilter(on);
+		if (worldEntity instanceof Vehicle) worldEntity.applyPlayerCollisionFilter(on);
+	}
+
+	public registerUpdatable(registree: IUpdatable): void
+	{
+		this.updatables.push(registree);
+		this.updatables.sort((a, b) => (a.updateOrder > b.updateOrder) ? 1 : -1);
+	}
+
+	public remove(worldEntity: IWorldEntity): void
+	{
+		worldEntity.removeFromWorld(this);
+		this.unregisterUpdatable(worldEntity);
+	}
+
+	public unregisterUpdatable(registree: IUpdatable): void
+	{
+		_.pull(this.updatables, registree);
+	}
+
+	public loadScene(loadingManager: LoadingManager, gltf: any): void
+	{
+		gltf.scene.traverse((child) => {
+			if (child.hasOwnProperty('userData'))
+			{
+				if (child.type === 'Mesh')
+				{
+					Utils.setupMeshProperties(child);
+					this.sky.csm.setupMaterial(child.material);
+
+					if (child.material.name === 'ocean')
+					{
+						this.registerUpdatable(new Ocean(child, this));
+					}
+				}
+
+				if (child.userData.hasOwnProperty('data'))
+				{
+					if (child.userData.data === 'physics')
+					{
+						if (child.userData.hasOwnProperty('type')) 
+						{
+							// Convex doesn't work! Stick to boxes!
+							if (child.userData.type === 'box')
+							{
+								let phys = new BoxCollider({size: new THREE.Vector3(child.scale.x, child.scale.y, child.scale.z)});
+								phys.body.position.copy(Utils.cannonVector(child.position));
+								phys.body.quaternion.copy(Utils.cannonQuat(child.quaternion));
+								phys.body.computeAABB();
+
+								phys.body.shapes.forEach((shape) => {
+									shape.collisionFilterMask = ~CollisionGroups.TrimeshColliders;
+								});
+
+								this.physicsWorld.addBody(phys.body);
+							}
+							else if (child.userData.type === 'trimesh')
+							{
+								let phys = new TrimeshCollider(child, {});
+								this.physicsWorld.addBody(phys.body);
+							}
+
+							child.visible = false;
+						}
+					}
+
+					if (child.userData.data === 'path')
+					{
+						this.paths.push(new Path(child));
+					}
+
+					if (child.userData.data === 'scenario')
+					{
+						this.scenarios.push(new Scenario(child, this));
+					}
+				}
+			}
+		});
+
+		this.graphicsWorld.add(gltf.scene);
+
+		// Launch default scenario
+		let defaultScenarioID: string;
+		for (const scenario of this.scenarios) {
+			if (scenario.default) {
+				defaultScenarioID = scenario.id;
+				break;
+			}
+		}
+		if (defaultScenarioID !== undefined) this.launchScenario(defaultScenarioID, loadingManager);
+	}
+	
+	public launchScenario(scenarioID: string, loadingManager?: LoadingManager): void
+	{
+		this.lastScenarioID = scenarioID;
+
+		this.clearEntities();
+
+		// Launch default scenario
+		if (!loadingManager) loadingManager = new LoadingManager(this);
+		for (const scenario of this.scenarios) {
+			if (scenario.id === scenarioID || scenario.spawnAlways) {
+				scenario.launch(loadingManager, this);
+			}
+		}
+	}
+
+	public restartScenario(): void
+	{
+		if (this.lastScenarioID !== undefined)
+		{
+			document.exitPointerLock();
+			this.launchScenario(this.lastScenarioID);
+		}
+		else
+		{
+			console.warn('Can\'t restart scenario. Last scenarioID is undefined.');
+		}
+	}
+
+	public clearEntities(): void
+	{
+		for (let i = 0; i < this.characters.length; i++) {
+			this.remove(this.characters[i]);
+			i--;
+		}
+
+		for (let i = 0; i < this.vehicles.length; i++) {
+			this.remove(this.vehicles[i]);
+			i--;
+		}
+	}
+
+
+	public applyPlayerVehicleCollisions(enabled?: boolean): void
+	{
+		if (enabled !== undefined) this.params.Player_Vehicle_Collisions = enabled;
+		const on = this.params.Player_Vehicle_Collisions !== false;
+		for (const character of this.characters) character.applyPlayerCollisionFilter(on);
+		for (const vehicle of this.vehicles) vehicle.applyPlayerCollisionFilter(on);
+	}
+
+	public toggleMenu(): void
+	{
+		this.setMenuVisible(!this.menuVisible);
+	}
+
+	public setMenuVisible(visible: boolean): void
+	{
+		this.menuVisible = visible;
+
+		// H hides menus + controls only; frames / HUD remain visible.
+		const leftPanel = document.querySelector('.left-panel') as HTMLElement;
+		if (leftPanel !== null) leftPanel.style.display = visible ? 'flex' : 'none';
+
+		const gui = document.getElementById('dat-gui-container');
+		if (gui !== null) gui.style.display = visible ? 'flex' : 'none';
+
+		const controls = document.getElementById('controls');
+		if (controls !== null) controls.style.display = visible ? 'flex' : 'none';
+
+		const consoleEl = document.getElementById('console');
+		if (consoleEl !== null) consoleEl.style.display = visible ? 'flex' : 'none';
+	}
+
+	public updateControls(controls: any): void
+	{
+		let html = '';
+		html += '<h2 class="controls-title">Controls:</h2>';
+
+		controls.forEach((row) =>
+		{
+			html += '<div class="ctrl-row">';
+			row.keys.forEach((key) => {
+				if (key === '+' || key === 'and' || key === 'or' || key === '&') html += '&nbsp;' + key + '&nbsp;';
+				else html += '<span class="ctrl-key">' + key + '</span>';
+			});
+
+			html += '<span class="ctrl-desc">' + row.desc + '</span></div>';
+		});
+
+		document.getElementById('controls').innerHTML = html;
+	}
+
+	private generateHTML(): void
+	{
+		// Fonts
+		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&display=swap" rel="stylesheet">');
+		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Solway:wght@400;500;700&display=swap" rel="stylesheet">');
+		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&display=swap" rel="stylesheet">');
+
+		// Loader
+		$(`	<div id="loading-screen">
+				<div id="loading-screen-background"></div>
+				<h1 id="main-title" class="sb-font">Sketchbook</h1>
+				<div class="sb-spinner" aria-hidden="true"></div>
+				<div id="loading-text">Loading...</div>
+			</div>
+		`).appendTo('body');
+
+		// UI
+		$(`	<div id="ui-container" style="display: none;">
+				<div class="left-panel">
+					<div id="console" class="panel-segment console-stack flex-bottom"></div>
+					<div id="controls" class="panel-segment flex-bottom"></div>
+				</div>
+			</div>
+		`).appendTo('body');
+
+		// Canvas
+		document.body.appendChild(this.renderer.domElement);
+		this.renderer.domElement.id = 'canvas';
+	}
+
+	private createParamsGUI(scope: World): void
+	{
+		this.params = {
+			Pointer_Lock: true,
+			Mouse_Sensitivity: 0.3,
+			Time_Scale: 1,
+			Shadows: true,
+			Shadow_Map_Size: 2048,
+			Shadow_Bias: 0.000001,
+			Shadow_Normal_Bias: 0,
+			Shadow_Radius: 1,
+			Shadow_Distance: 250,
+			Shadow_Light_Intensity: 2.5,
+			Object_LOD: false,
+			Player_Vehicle_Collisions: true,
+			Object_Render_Distance: 300,
+			FXAA: true,
+			VSync: true,
+			Bloom: false,
+			Bloom_Strength: 0.25,
+			Day_Night_Cycle: false,
+			Day_Night_Speed: 0.5,
+			Debug_Physics: false,
+			UI_Transparency: 0,
+			Chat_Enabled: true,
+			Chat_Proximity_Radius: 35,
+			Voice_Enabled: false,
+			Voice_Mode: 0,
+			Voice_Proximity_Radius: 35,
+			Voice_Volume: 0.8,
+			Debug_FPS: false,
+			Sun_Elevation: 50,
+			Sun_Rotation: 145,
+		};
+
+		const gui = new SketchbookGUI();
+		this.gui = gui;
+
+		// Scenario
+		this.scenarioGUIFolder = gui.addFolder('Scenarios');
+		this.scenarioGUIFolder.open();
+
+		// Spawn
+		let spawnFolder = gui.addFolder('Spawn');
+		const spawnActions = { 'Spawn car': () => { scope.carSpawner?.start(); } };
+		spawnFolder.add(spawnActions, 'Spawn car');
+		spawnFolder.open();
+
+		// World
+		let worldFolder = gui.addFolder('World');
+		worldFolder.add(this.params, 'Time_Scale', 0, 1).listen()
+			.onChange((value) =>
+			{
+				scope.timeScaleTarget = value;
+			});
+		worldFolder.add(this.params, 'Sun_Elevation', 0, 180).listen()
+			.onChange((value) =>
+			{
+				scope.sky.phi = value;
+			});
+		worldFolder.add(this.params, 'Sun_Rotation', 0, 360).listen()
+			.onChange((value) =>
+			{
+				scope.sky.theta = value;
+			});
+		worldFolder.add(this.params, 'Day_Night_Cycle');
+		worldFolder.add(this.params, 'Day_Night_Speed', 0, 4);
+		worldFolder.add(this.params, 'Object_LOD');
+		worldFolder.add(this.params, 'Player_Vehicle_Collisions')
+			.onChange((value) => { scope.applyPlayerVehicleCollisions(value); });
+		worldFolder.add(this.params, 'Object_Render_Distance', 50, 1000);
+
+		// Input
+		let settingsFolder = gui.addFolder('Settings');
+		settingsFolder.add(this.params, 'FXAA');
+		settingsFolder.add(this.params, 'VSync');
+		settingsFolder.add(this.params, 'Bloom');
+		settingsFolder.add(this.params, 'Bloom_Strength', 0, 0.45).step(0.01);
+		settingsFolder.add(this.params, 'Shadows')
+			.onChange((enabled) =>
+			{
+				scope.setShadowsEnabled(enabled);
+			});
+		settingsFolder.add(this.params, 'Pointer_Lock')
+			.onChange((enabled) =>
+			{
+				scope.inputManager.setPointerLock(enabled);
+			});
+		settingsFolder.add(this.params, 'Mouse_Sensitivity', 0, 1)
+			.onChange((value) =>
+			{
+				scope.cameraOperator.setSensitivity(value, value * 0.8);
+			});
+		settingsFolder.add(this.params, 'Debug_Physics')
+			.onChange((enabled) =>
+			{
+				if (enabled)
+				{
+					this.cannonDebugRenderer = new CannonDebugRenderer( this.graphicsWorld, this.physicsWorld );
+				}
+				else
+				{
+					this.cannonDebugRenderer.clearMeshes();
+					this.cannonDebugRenderer = undefined;
+				}
+
+				scope.characters.forEach((char) =>
+				{
+					char.raycastBox.visible = enabled;
+				});
+			});
+		settingsFolder.add(this.params, 'UI_Transparency', 0, 75);
+		settingsFolder.add(this.params, 'Chat_Enabled');
+		settingsFolder.add(this.params, 'Chat_Proximity_Radius', 5, 150);
+		settingsFolder.add(this.params, 'Voice_Enabled');
+		settingsFolder.add(this.params, 'Voice_Mode', 0, 1).step(1);
+		settingsFolder.add(this.params, 'Voice_Proximity_Radius', 5, 150);
+		settingsFolder.add(this.params, 'Voice_Volume', 0, 1);
+		settingsFolder.add(this.params, 'Debug_FPS')
+			.onChange((enabled) =>
+			{
+				UIManager.setFPSVisible(enabled);
+			});
+
+		// Shadow details (under Settings)
+		let shadowFolder = settingsFolder.addFolder('Shadows');
+		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 4096)
+			.onChange((value) => { scope.setShadowMapSize(value); });
+		shadowFolder.add(this.params, 'Shadow_Bias', -0.001, 0.001).step(0.00001)
+			.onChange((value) => { scope.setShadowBias(value); });
+		shadowFolder.add(this.params, 'Shadow_Normal_Bias', 0, 0.1).step(0.001)
+			.onChange((value) => { scope.setShadowNormalBias(value); });
+		shadowFolder.add(this.params, 'Shadow_Radius', 0, 8)
+			.onChange((value) => { scope.setShadowRadius(value); });
+		shadowFolder.add(this.params, 'Shadow_Distance', 50, 600)
+			.onChange((value) => { scope.setShadowDistance(value); });
+		shadowFolder.add(this.params, 'Shadow_Light_Intensity', 0, 5)
+			.onChange((value) => { scope.setShadowLightIntensity(value); });
+		settingsFolder.open();
+		shadowFolder.open();
+
+		gui.open();
+	}
+
+	// ------------------------------------------------------------------
+	// Restore persisted settings side effects
+	// ------------------------------------------------------------------
+
+	public applyRestoredSettings(): void
+	{
+		if (this.params === undefined) return;
+
+		// Sun
+		if (this.sky !== undefined)
+		{
+			this.sky.phi = this.params.Sun_Elevation;
+			this.sky.theta = this.params.Sun_Rotation;
+		}
+
+		// Input
+		if (this.inputManager !== undefined) this.inputManager.setPointerLock(this.params.Pointer_Lock);
+		if (this.cameraOperator !== undefined)
+		{
+			this.cameraOperator.setSensitivity(this.params.Mouse_Sensitivity, this.params.Mouse_Sensitivity * 0.8);
+		}
+
+		// Time
+		this.setTimeScale(this.params.Time_Scale);
+
+		// Diagnostics
+		UIManager.setFPSVisible(this.params.Debug_FPS === true);
+		if (this.params.Debug_Physics === true)
+		{
+			if (this.cannonDebugRenderer === undefined || this.cannonDebugRenderer === null)
+			{
+				this.cannonDebugRenderer = new CannonDebugRenderer(this.graphicsWorld, this.physicsWorld);
+			}
+			this.characters.forEach((char) => { char.raycastBox.visible = true; });
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// Shadow settings
+	// ------------------------------------------------------------------
+
+	public setShadowsEnabled(enabled: boolean): void
+	{
+		this.params.Shadows = enabled;
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+		this.sky.csm.lights.forEach((light) => { light.castShadow = enabled; });
+	}
+
+	public setShadowMapSize(size: number): void
+	{
+		const clamped = THREE.MathUtils.clamp(Math.round(size || 2048), 256, 8192);
+		this.params.Shadow_Map_Size = clamped;
+
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+
+		this.sky.csm.shadowMapSize = clamped;
+		this.sky.csm.lights.forEach((light) => {
+			light.shadow.mapSize.width = clamped;
+			light.shadow.mapSize.height = clamped;
+
+			const shadowAny = light.shadow as any;
+			if (shadowAny.map !== undefined && shadowAny.map !== null)
+			{
+				shadowAny.map.dispose();
+				shadowAny.map = null;
+			}
+		});
+		if (this.renderer !== undefined && this.renderer.shadowMap !== undefined) (this.renderer.shadowMap as any).needsUpdate = true;
+	}
+
+	public setShadowBias(value: number): void
+	{
+		this.params.Shadow_Bias = value;
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+		this.sky.csm.shadowBias = value;
+		this.sky.csm.lights.forEach((light) => { light.shadow.bias = value; });
+	}
+
+	public setShadowNormalBias(value: number): void
+	{
+		this.params.Shadow_Normal_Bias = value;
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+		this.sky.csm.lights.forEach((light) => { light.shadow.normalBias = value; });
+	}
+
+	public setShadowRadius(value: number): void
+	{
+		this.params.Shadow_Radius = value;
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+		this.sky.csm.lights.forEach((light) => { light.shadow.radius = value; });
+	}
+
+	public setShadowDistance(value: number): void
+	{
+		const clamped = THREE.MathUtils.clamp(value || 250, 1, 5000);
+		this.params.Shadow_Distance = clamped;
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+
+		const csm = this.sky.csm;
+		csm.far = clamped;
+
+		// Rebuild the source frustum for the new shadow distance
+		const mainFrustum = (csm as any).mainFrustum;
+		if (mainFrustum !== undefined)
+		{
+			mainFrustum.far = clamped;
+			mainFrustum.vertices = { near: [], far: [] };
+			mainFrustum.getViewSpaceVertices();
+		}
+
+		csm.getBreaks();
+		csm.initCascades();
+		if (typeof csm.updateUniforms === 'function') csm.updateUniforms();
+	}
+
+	public setShadowLightIntensity(value: number): void
+	{
+		this.params.Shadow_Light_Intensity = value;
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+
+		this.sky.csm.lightIntensity = value;
+		this.sky.csm.lights.forEach((light) => { light.intensity = value; });
+	}
+
+	public applyShadowSettings(): void
+	{
+		this.setShadowsEnabled(this.params.Shadows);
+		this.setShadowMapSize(this.params.Shadow_Map_Size);
+		this.setShadowBias(this.params.Shadow_Bias);
+		this.setShadowNormalBias(this.params.Shadow_Normal_Bias);
+		this.setShadowRadius(this.params.Shadow_Radius);
+		this.setShadowDistance(this.params.Shadow_Distance);
+		this.setShadowLightIntensity(this.params.Shadow_Light_Intensity);
+	}
+}

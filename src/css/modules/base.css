@@ -1,0 +1,63 @@
+/* Base — flat black / white / greyscale */
+
+* {
+	box-sizing: border-box;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	text-shadow: none !important;
+}
+
+html,
+body {
+	width: 100%;
+	height: 100%;
+}
+
+body {
+	background-color: #000;
+	overflow: hidden;
+	margin: 0;
+	font-family: 'Solway', serif;
+	color: #fff;
+	user-select: none;
+	color-scheme: dark;
+	accent-color: #fff;
+}
+
+h1 {
+	font-weight: 400;
+	font-size: 50px;
+	font-family: 'Alfa Slab One', cursive;
+}
+
+#canvas {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+#ui-container {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 100vh;
+	z-index: 40;
+}
+
+button,
+input,
+select,
+textarea {
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	text-shadow: none !important;
+}
+
+a {
+	color: #fff;
+}
+
+::selection {
+	background: #fff;
+	color: #000;
+}

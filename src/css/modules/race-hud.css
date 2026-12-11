@@ -1,0 +1,152 @@
+/* Race HUD — flat black / white / greyscale */
+
+.race-hud {
+	position: absolute;
+	top: 18px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(580px, 94vw);
+	background: #000;
+	border: 1px solid #333;
+	padding: 12px 16px 10px;
+	font-family: 'Solway', serif;
+	color: #e8e8e8;
+	z-index: 45;
+	pointer-events: none;
+}
+
+.race-hud * {
+	box-shadow: none !important;
+	text-shadow: none !important;
+	border-radius: 0 !important;
+}
+
+.race-hud-title {
+	font-size: 15px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #fff;
+	margin-bottom: 8px;
+}
+
+.race-hud-grid {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.race-hud-cell {
+	background: #080808;
+	border: 1px solid #222;
+	padding: 6px 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.race-hud-label {
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: #999;
+}
+
+.race-hud-value {
+	font-size: 17px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	color: #fff;
+}
+
+.race-hud-sub {
+	font-size: 10px;
+	color: #999;
+}
+
+.race-hud-times {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.race-hud-time-row {
+	display: flex;
+	flex-direction: column;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.race-hud-time-row span:first-child {
+	color: #999;
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.race-hud-time-row span:last-child {
+	font-weight: 700;
+	color: #fff;
+}
+
+.race-hud-standings {
+	border-top: 1px solid #333;
+	padding-top: 6px;
+	max-height: 150px;
+	overflow: hidden;
+}
+
+.race-hud-subtitle {
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: #999;
+	margin-bottom: 4px;
+}
+
+.race-hud table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.race-hud td {
+	padding: 2px 4px;
+}
+
+.race-hud-pos { width: 22px; color: #999; }
+.race-hud-name { font-weight: 700; color: #fff; }
+.race-hud-lap { color: #999; }
+.race-hud-time { text-align: right; color: #bbb; }
+
+.race-hud-you { color: #fff; background: #0c0c0c; }
+.race-hud-you .race-hud-lap,
+.race-hud-you .race-hud-time,
+.race-hud-you .race-hud-pos,
+.race-hud-you .race-hud-name { color: #fff; }
+
+.race-hud-finished .race-hud-lap { color: #d4d4d4; }
+
+.race-hud-banner {
+	margin-top: 8px;
+	text-align: center;
+	background: #fff;
+	color: #000;
+	padding: 8px;
+	font-weight: 700;
+	font-size: 18px;
+}
+
+.race-hud-banner span {
+	display: block;
+	font-size: 13px;
+}
+
+.race-hud-banner small {
+	display: block;
+	font-size: 11px;
+	opacity: 0.75;
+}

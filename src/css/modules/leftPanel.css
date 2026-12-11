@@ -1,0 +1,84 @@
+/* Left panel */
+
+.left-panel {
+	position: fixed;
+	height: calc(100% - 70px);
+	padding-top: 70px;
+	flex-direction: column;
+	display: flex;
+	justify-content: space-between;
+	pointer-events: none;
+	left: 0;
+	z-index: 41;
+}
+
+.left-panel .panel-segment {
+	flex-grow: 1;
+	flex-basis: 100px;
+	padding: 20px;
+	overflow: hidden;
+}
+
+.flex-bottom {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+
+.controls-title {
+	margin-bottom: 12px;
+	font-size: 15px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	opacity: 0.75;
+}
+
+.ctrl-row {
+	margin-bottom: 6px;
+	display: flex;
+	align-items: center;
+}
+
+.ctrl-key {
+	font-weight: bold;
+	display: inline-block;
+	font-family: 'Cutive Mono', monospace;
+	padding: 2px 5px;
+	margin-right: 2px;
+	min-width: 10px;
+	text-align: center;
+	margin-left: 2px;
+	background: #000;
+	border: 1px solid #666;
+	color: #fff;
+	font-size: 14px;
+}
+
+.ctrl-desc {
+	margin-left: 5px;
+	color: #d4d4d4;
+}
+
+/* Console / info stack */
+
+.console-stack {
+	flex-basis: 60px;
+}
+
+.console-message {
+	background: #000;
+	border: 1px solid #444;
+	border-left: 3px solid #fff;
+	padding: 8px 12px;
+	margin-top: 6px;
+	max-width: 340px;
+	font-size: 14px;
+	line-height: 1.35;
+	align-self: flex-start;
+	color: #fff;
+}
+
+.console-message.console-message-good,
+.console-message.console-message-warn {
+	border-left-color: #fff;
+}

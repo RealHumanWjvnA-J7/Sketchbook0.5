@@ -1,0 +1,80 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      ".read": "auth != null",
+      "$uid": {
+        "admin": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
+        }
+      }
+    },
+
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "lobbies": {
+      ".read": "auth != null",
+      "$lobby": {
+        "members": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "spawns": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.val() <= 3)"
+          }
+        }
+      }
+    },
+
+    "chat": {
+      "$lobby": {
+        "messages": {
+          ".read": "auth != null",
+          "$message": {
+            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
+          }
+        }
+      }
+    },
+
+    "voice": {
+      ".read": "auth != null",
+      "$lobby": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+
+    "moderation": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
+      }
+    },
+
+    ".info": {
+      ".read": true,
+      ".write": false
+    }
+  }
+}

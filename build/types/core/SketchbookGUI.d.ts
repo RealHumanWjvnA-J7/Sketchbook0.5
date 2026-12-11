@@ -1,0 +1,69 @@
+/**
+ * SketchbookGUI — lightweight custom control panel.
+ *
+ * Drop-in replacement for the vendored `dat.gui`, implementing the subset of
+ * the API Sketchbook uses:
+ *   const gui = new SketchbookGUI();
+ *   const folder = gui.addFolder('Name'); folder.open();
+ *   folder.add(params, 'key');                    // boolean / number / string / function
+ *   folder.add(params, 'key', min, max);          // number range
+ *   controller.listen(); controller.onChange(fn);
+ *   gui.open();
+ */
+export declare type GUIChangeHandler = (value: any) => void;
+export declare class GUIController {
+    object: any;
+    property: string;
+    min: number;
+    max: number;
+    stepSize: number;
+    listening: boolean;
+    folder: GUIFolder;
+    rowElement: HTMLElement;
+    widget: HTMLElement;
+    labelElement: HTMLLabelElement;
+    kind: 'boolean' | 'number' | 'numberRange' | 'string' | 'function' | 'unknown';
+    private changeHandlers;
+    constructor(folder: GUIFolder, object: any, property: string, min?: number, max?: number);
+    onChange(handler: GUIChangeHandler): GUIController;
+    step(value: number): GUIController;
+    listen(): GUIController;
+    syncFromObject(): void;
+    private emitChange;
+}
+export declare class GUIFolder {
+    name: string;
+    controllers: GUIController[];
+    folders: GUIFolder[];
+    opened: boolean;
+    root: SketchbookGUI;
+    element: HTMLElement;
+    bodyElement: HTMLElement;
+    headerElement: HTMLButtonElement;
+    constructor(root: SketchbookGUI, name: string, parentElement: HTMLElement);
+    add(object: any, property: string, min?: number, max?: number): GUIController;
+    addFolder(name: string): GUIFolder;
+    open(): GUIFolder;
+    close(): GUIFolder;
+}
+export declare class SketchbookGUI {
+    element: HTMLElement;
+    scrollElement: HTMLElement;
+    folders: GUIFolder[];
+    opened: boolean;
+    storageKey: string;
+    savedSettings: {
+        [key: string]: any;
+    };
+    private lastSavedJson;
+    private lastSaveAt;
+    constructor();
+    addFolder(name: string): GUIFolder;
+    add(object: any, property: string, min?: number, max?: number): GUIController;
+    handleChange(controller: GUIController): void;
+    save(): void;
+    open(): SketchbookGUI;
+    close(): SketchbookGUI;
+    sync(): void;
+    maybeSave(): void;
+}

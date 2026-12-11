@@ -1,0 +1,281 @@
+/* Menus, chat, and the UI transparency setting. */
+
+:root {
+	--ui-alpha: 1;
+	--race-alpha: 0.5;
+}
+
+#menu-root.menu-root {
+	position: absolute;
+	inset: 0;
+	z-index: 200;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.82);
+}
+
+.menu-panel {
+	width: min(520px, 92vw);
+	max-height: 86vh;
+	overflow-y: auto;
+	background: rgba(0, 0, 0, var(--ui-alpha));
+	border: 1px solid #777;
+	padding: 22px;
+	color: #fff;
+}
+
+.menu-logo {
+	font-family: 'Alfa Slab One', cursive;
+	font-size: 28px;
+	letter-spacing: 0.08em;
+	margin-bottom: 4px;
+	color: #fff;
+}
+
+.menu-status {
+	font-family: 'Cutive Mono', monospace;
+	font-size: 11px;
+	color: #bbb;
+	margin-bottom: 18px;
+	text-transform: lowercase;
+}
+
+.menu-title {
+	font-size: 18px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	border-bottom: 1px solid #555;
+	padding-bottom: 10px;
+	margin-bottom: 14px;
+}
+
+.menu-content {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.menu-button {
+	width: 100%;
+	background: transparent;
+	border: 1px solid #666;
+	color: #fff;
+	font-family: 'Solway', serif;
+	font-size: 14px;
+	padding: 10px 14px;
+	cursor: pointer;
+	text-align: left;
+}
+
+.menu-button:hover {
+	background: #111;
+	border-color: #fff;
+}
+
+.menu-button.primary {
+	background: #fff;
+	color: #000;
+	border-color: #fff;
+	font-weight: 700;
+}
+
+.menu-button.primary:hover {
+	background: #ccc;
+}
+
+.menu-note {
+	font-size: 12px;
+	color: #999;
+	padding: 4px 0 8px;
+}
+
+.menu-setting {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 13px;
+	color: #ddd;
+	padding: 4px 0;
+}
+
+.menu-setting input[type='checkbox'] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 15px;
+	height: 15px;
+	background: #000;
+	border: 1px solid #777;
+}
+
+.menu-setting input[type='checkbox']:checked {
+	background: #fff;
+	border-color: #fff;
+}
+
+.menu-setting input[type='range'] {
+	flex: 1;
+	max-width: 220px;
+	appearance: none;
+	-webkit-appearance: none;
+	height: 3px;
+	background: #333;
+	border: 0;
+	color: #fff;
+	accent-color: #fff;
+}
+
+.menu-setting input[type='range']::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 11px;
+	height: 11px;
+	background: #fff;
+	border: 0;
+}
+
+.menu-setting input[type='text'],
+.menu-setting input[type='password'] {
+	width: 210px;
+	background: #000;
+	border: 1px solid #555;
+	color: #fff;
+	padding: 6px;
+	font-family: 'Cutive Mono', monospace;
+}
+
+.menu-table-wrap {
+	max-height: 280px;
+	overflow: auto;
+	border: 1px solid #333;
+}
+
+.menu-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+.menu-table th,
+.menu-table td {
+	border-bottom: 1px solid #222;
+	padding: 6px;
+	text-align: left;
+}
+
+.menu-table th {
+	color: #999;
+	text-transform: uppercase;
+	font-size: 10px;
+}
+
+.menu-table button {
+	background: transparent;
+	border: 1px solid #555;
+	color: #fff;
+	padding: 3px 8px;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.menu-table button:hover { border-color: #fff; }
+
+/* Chat */
+
+.chat-panel {
+	position: absolute;
+	left: 18px;
+	bottom: 18px;
+	z-index: 90;
+	width: min(420px, 90vw);
+	background: rgba(0, 0, 0, var(--ui-alpha));
+	border: 1px solid #555;
+	color: #fff;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 12px;
+}
+
+.chat-header {
+	padding: 8px 10px;
+	border-bottom: 1px solid #333;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: #bbb;
+}
+
+.chat-tabs {
+	display: flex;
+	gap: 6px;
+	padding: 6px 8px 0;
+}
+
+.chat-tabs button {
+	background: transparent;
+	border: 1px solid #444;
+	color: #bbb;
+	font-size: 11px;
+	padding: 3px 8px;
+	cursor: pointer;
+}
+
+.chat-tabs button.active {
+	background: #fff;
+	color: #000;
+	border-color: #fff;
+}
+
+.chat-log {
+	height: 150px;
+	overflow-y: auto;
+	padding: 8px 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.chat-line {
+	line-height: 1.3;
+	color: #e0e0e0;
+}
+
+.chat-row {
+	display: flex;
+	border-top: 1px solid #333;
+}
+
+.chat-row input {
+	flex: 1;
+	background: #000;
+	border: 0;
+	color: #fff;
+	padding: 8px 10px;
+	font-family: inherit;
+	outline: none;
+}
+
+.chat-row button {
+	background: #fff;
+	border: 0;
+	color: #000;
+	padding: 8px 12px;
+	cursor: pointer;
+	font-weight: 700;
+}
+
+/* In-game panel opacity from Chat/Settings → UI Transparency. */
+
+#dat-gui-container.sketchbook-gui,
+.frame-counter,
+.car-spawner-hint {
+	background: rgba(0, 0, 0, var(--ui-alpha));
+}
+
+.race-hud {
+	background: rgba(0, 0, 0, var(--race-alpha));
+}
+
+.console-message,
+.left-panel .ctrl-key {
+	background: rgba(0, 0, 0, var(--ui-alpha));
+}

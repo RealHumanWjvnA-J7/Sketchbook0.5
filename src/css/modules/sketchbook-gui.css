@@ -1,0 +1,323 @@
+/* SketchbookGUI — flat black / white / greyscale custom panel */
+
+#dat-gui-container.sketchbook-gui {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 46;
+	width: min(320px, 92vw);
+	max-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	background: #000;
+	border-left: 1px solid #333;
+	color: #fff;
+	font-family: 'Solway', serif;
+	user-select: none;
+	overscroll-behavior: contain;
+}
+
+#dat-gui-container .sb-gui-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 16px;
+	border-bottom: 1px solid #333;
+	background: #080808;
+}
+
+.sb-gui-title {
+	font-weight: 700;
+	font-size: 15px;
+	letter-spacing: 0.04em;
+	color: #fff;
+}
+
+.sb-gui-badge {
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: #d4d4d4;
+	background: transparent;
+	border: 1px solid #555;
+	padding: 3px 9px;
+}
+
+.sb-gui-scroll {
+	overflow-y: auto;
+	flex-grow: 1;
+	padding: 8px 0 24px;
+	scrollbar-width: thin;
+	scrollbar-color: #555 transparent;
+}
+
+.sb-gui-scroll::-webkit-scrollbar { width: 8px; }
+.sb-gui-scroll::-webkit-scrollbar-thumb { background: #555; }
+
+.sb-gui-folder {
+	border-bottom: 1px solid #222;
+}
+
+.sb-gui-folder-header {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	background: transparent;
+	border: none;
+	color: #d4d4d4;
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	padding: 11px 16px;
+	cursor: pointer;
+	text-align: left;
+}
+
+.sb-gui-folder-header:hover {
+	background: #111;
+	color: #fff;
+}
+
+.sb-gui-caret {
+	width: 0;
+	height: 0;
+	border-left: 5px solid currentColor;
+	border-top: 4px solid transparent;
+	border-bottom: 4px solid transparent;
+	flex-shrink: 0;
+}
+
+.sb-gui-open > .sb-gui-folder-header .sb-gui-caret {
+	transform: rotate(90deg);
+}
+
+.sb-gui-folder-name {
+	flex-grow: 1;
+}
+
+.sb-gui-folder-body {
+	padding: 4px 14px 10px;
+}
+
+.sb-gui-folder .sb-gui-folder {
+	border-bottom: none;
+	margin-left: 8px;
+}
+
+.sb-gui-folder .sb-gui-folder .sb-gui-folder-header {
+	padding-left: 4px;
+	padding-right: 4px;
+}
+
+.sb-gui-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 30px;
+	padding: 4px 0;
+}
+
+.sb-gui-row:hover .sb-gui-label {
+	color: #fff;
+}
+
+.sb-gui-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 13px;
+	color: #bbb;
+	cursor: pointer;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-transform: capitalize;
+}
+
+.sb-gui-row-button {
+	padding: 3px 0;
+}
+
+.sb-gui-button {
+	width: 100%;
+	background: transparent;
+	border: 1px solid #555;
+	color: #fff;
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 700;
+	padding: 8px 12px;
+	cursor: pointer;
+	text-transform: capitalize;
+}
+
+.sb-gui-button:hover {
+	background: #111;
+	border-color: #fff;
+	color: #fff;
+}
+
+.sb-gui-button:active { transform: none; }
+
+/* Flat square checkbox */
+.sb-gui-checkbox {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 16px;
+	height: 16px;
+	background: #000;
+	border: 1px solid #666;
+	position: relative;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.sb-gui-checkbox::after { content: none; }
+
+.sb-gui-checkbox:checked {
+	background: #fff;
+	border-color: #fff;
+}
+
+.sb-gui-number-wrap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1 1 auto;
+	min-width: 120px;
+	max-width: 170px;
+}
+
+.sb-gui-range {
+	flex: 1 1 auto;
+	min-width: 60px;
+	height: 4px;
+	-webkit-appearance: none;
+	appearance: none;
+	background: #333;
+	border: 0 !important;
+	outline-color: #fff !important;
+	color: #fff !important;
+	accent-color: #fff;
+	cursor: pointer;
+}
+
+.sb-gui-range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 12px;
+	height: 12px;
+	background: #fff;
+	border: none;
+	cursor: pointer;
+}
+
+.sb-gui-range::-moz-range-thumb {
+	width: 12px;
+	height: 12px;
+	background: #fff;
+	border: none;
+	cursor: pointer;
+}
+
+.sb-gui-number,
+.sb-gui-number-standalone,
+.sb-gui-text {
+	width: 62px;
+	flex-shrink: 0;
+	background: #080808;
+	border: 1px solid #444;
+	color: #fff;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 12px;
+	padding: 4px 6px;
+	outline: none;
+}
+
+.sb-gui-number-standalone { width: 90px; }
+.sb-gui-text { width: 110px; }
+
+.sb-gui-number:focus,
+.sb-gui-text:focus { border-color: #fff; }
+
+.sb-gui-number::-webkit-outer-spin-button,
+.sb-gui-number::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+.sb-gui-value {
+	font-size: 12px;
+	color: #bbb;
+}
+
+.sb-gui-number-wrap .sb-gui-number { width: 52px; padding: 4px; }
+
+/* Frame counter */
+
+.frame-counter {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 47;
+	width: 210px;
+	margin: 12px;
+	padding: 10px 12px;
+	background: #000;
+	border: 1px solid #333;
+	color: #fff;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 12px;
+	line-height: 1.45;
+	pointer-events: none;
+}
+
+#dat-gui-container { /* no bevels */ border-radius: 0; box-shadow: none; }
+
+/* If FPS stats are shown, GUI offsets are handled by UIManager */
+.frame-counter-title {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: #bbb;
+	margin-bottom: 6px;
+}
+
+.frame-counter-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+
+.frame-counter-label { color: #999; }
+.frame-counter-value { color: #fff; font-variant-numeric: tabular-nums; }
+
+.frame-counter-graph {
+	width: 100%;
+	height: 42px;
+	margin-top: 8px;
+	display: block;
+	background: #000;
+	border: 1px solid #333;
+}
+
+/* Car spawner */
+
+.car-spawner-hint {
+	position: absolute;
+	bottom: 22px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: #000;
+	border: 1px solid #555;
+	padding: 10px 16px;
+	color: #fff;
+	font-family: 'Solway', serif;
+	font-size: 14px;
+	z-index: 47;
+	pointer-events: none;
+}

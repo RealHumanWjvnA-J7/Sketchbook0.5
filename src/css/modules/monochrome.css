@@ -1,0 +1,63 @@
+/* Final hard reset: black / white / greyscale UI, no beveled edges. */
+
+#dat-gui-container,
+#dat-gui-container *,
+#ui-container,
+#ui-container *,
+#statsBox,
+#statsBox *,
+#race-hud,
+#race-hud *,
+#loading-screen,
+#loading-screen *,
+#car-spawner-hint,
+.swal2-container,
+.swal2-container *,
+.swal2-popup,
+.swal2-popup * {
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	text-shadow: none !important;
+	background-image: none !important;
+}
+
+.swal2-icon,
+.swal2-icon * {
+	display: none !important;
+	color: #fff !important;
+	border-color: #fff !important;
+	background-color: transparent !important;
+}
+
+.swal2-popup input,
+.swal2-popup textarea,
+.swal2-popup select,
+.swal2-popup button {
+	color: #fff !important;
+	background-color: #000 !important;
+	border-color: #555 !important;
+	outline-color: #fff !important;
+	accent-color: #fff;
+}
+
+.swal2-popup .swal2-styled,
+.swal2-popup .swal2-confirm,
+.swal2-popup .swal2-cancel,
+.swal2-popup .swal2-deny {
+	box-shadow: none !important;
+	border-radius: 0 !important;
+}
+
+.swal2-close {
+	color: #fff !important;
+	box-shadow: none !important;
+}
+
+.swal2-close:hover { color: #bbb !important; }
+
+.swal2-backdrop,
+.swal2-container.swal2-backdrop-show,
+.swal2-container.swal2-backdrop-fade {
+	background: rgba(0, 0, 0, 0.82) !important;
+	background-image: none !important;
+}
