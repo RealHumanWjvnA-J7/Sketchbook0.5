@@ -35,7 +35,7 @@
         "spawns": {
           ".read": true,
           "$uid": {
-            ".write": "newData.val() <= 3"
+            ".write": "!newData.exists() || newData.child('count').val() <= 3"
           }
         }
       }
@@ -73,7 +73,7 @@
     "vehicleRequests": {
       "$uid": {
         "$request": {
-          ".write": "!data.exists() && newData.child('from').exists()"
+          ".write": "!newData.exists() || (!data.exists() && newData.child('from').exists())"
         },
         ".read": true
       },
@@ -82,7 +82,7 @@
     "vehicleTransfers": {
       "$uid": {
         "$request": {
-          ".write": "!data.exists() && newData.child('originalOwner').exists()"
+          ".write": "!newData.exists() || (!data.exists() && newData.child('originalOwner').exists())"
         },
         ".read": true
       },

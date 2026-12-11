@@ -15,7 +15,7 @@ export declare class Car extends Vehicle implements IControllable {
     private timeToShift;
     private canTiltForwards;
     private characterWantsToExit;
-    constructor(gltf: any);
+    constructor(gltf: any, handlingSetup?: any);
     noDirectionPressed(): boolean;
     update(timeStep: number): void;
     /** Reset car upright in place (no automatic flip recovery). */

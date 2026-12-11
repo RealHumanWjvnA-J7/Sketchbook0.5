@@ -65,6 +65,7 @@ export declare class NetworkManager {
     private remoteVehicleMeta;
     private playerSyncTimer;
     private publishedVehicleKeys;
+    private publishedSpawnCount;
     private serverTimeOffset;
     constructor(world: World);
     setUserName(name: string): Promise<void>;

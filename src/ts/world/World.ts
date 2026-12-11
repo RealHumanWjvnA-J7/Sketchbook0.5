@@ -685,8 +685,12 @@ export class World
 
 		// Spawn
 		let spawnFolder = gui.addFolder('Spawn');
-		const spawnActions = { 'Spawn car': () => { scope.carSpawner?.start(); } };
+		const spawnActions = {
+			'Spawn car': () => { scope.carSpawner?.start('car'); },
+			'Spawn truck': () => { scope.carSpawner?.start('truck'); }
+		};
 		spawnFolder.add(spawnActions, 'Spawn car');
+		spawnFolder.add(spawnActions, 'Spawn truck');
 		spawnFolder.open();
 
 		// World

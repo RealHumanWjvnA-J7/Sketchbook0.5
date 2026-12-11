@@ -8,6 +8,7 @@ import { SkeletonUtils } from 'three/examples/jsm/utils/SkeletonUtils';
 import { World } from '../world/World';
 import { Character } from '../characters/Character';
 import { Car } from '../vehicles/Car';
+import { Truck } from '../vehicles/Truck';
 import { SeatType } from '../enums/SeatType';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import { firebaseConfig, firebaseConfigured } from './firebaseConfig';
@@ -98,6 +99,7 @@ export class NetworkManager
 	private remoteVehicleMeta: { [key: string]: { ownerUid: string; vehicleKey: string; type: number } } = {};
 	private playerSyncTimer: number = null;
 	private publishedVehicleKeys: string[] = [];
+	private publishedSpawnCount: number = -1;
 	private serverTimeOffset: number = 0;
 
 	constructor(world: World)
@@ -268,6 +270,7 @@ export class NetworkManager
 		this.leaveLobby();
 		this.lobby = lobby;
 		this.inMultiplayer = true;
+		this.publishedSpawnCount = -1;
 
 		this.lobbyMemberRef = this.db.ref('lobbies/' + lobby + '/members/' + this.uid);
 		this.lobbyMemberRef.onDisconnect().remove();
@@ -313,6 +316,11 @@ export class NetworkManager
 	public leaveLobby(): void
 	{
 		if (this.playerSyncTimer !== null) { window.clearInterval(this.playerSyncTimer); this.playerSyncTimer = null; }
+		if (this.db !== null && this.lobby && this.uid)
+		{
+			this.db.ref('lobbies/' + this.lobby + '/spawns/' + this.uid + '/count').set(0);
+		}
+		this.publishedSpawnCount = -1;
 		this.publishedVehicleKeys = [];
 		if (this.playersRef !== null) { this.playersRef.off(); this.playersRef = null; }
 		if (this.vehiclesRef !== null) { this.vehiclesRef.off(); this.vehiclesRef = null; }
@@ -455,10 +463,20 @@ export class NetworkManager
 
 		const receiver = this.world.inputManager.inputReceiver as any;
 		const controlled = receiver !== undefined && receiver !== null ? receiver.controlledObject : null;
+		const spawnedCount = this.world.vehicles.filter((vehicle: any) =>
+			vehicle.userData !== undefined && vehicle.userData.spawnedBy === this.uid).length;
 		const mine = this.world.vehicles.filter((vehicle: any) =>
 			vehicle.userData !== undefined && (vehicle.userData.spawnedBy === this.uid || vehicle.userData.claimedBy === this.uid));
 
 		if (controlled !== null && controlled !== undefined && mine.indexOf(controlled) === -1) mine.push(controlled);
+
+		// Keep the per-player spawn count tied to actual spawned vehicles, not claims or scenario cars.
+		const nextSpawnCount = Math.min(3, spawnedCount);
+		if (nextSpawnCount !== this.publishedSpawnCount)
+		{
+			this.db.ref('lobbies/' + this.lobby + '/spawns/' + this.uid + '/count').set(nextSpawnCount);
+			this.publishedSpawnCount = nextSpawnCount;
+		}
 
 		const currentKeys: string[] = [];
 
@@ -477,6 +495,7 @@ export class NetworkManager
 				username: this.username,
 				key: key,
 				type: vehicle.entityType,
+				vehicleModel: vehicle.userData.vehicleModel || 'car',
 				x: p.x,
 				y: p.y,
 				z: p.z,
@@ -566,7 +585,8 @@ export class NetworkManager
 		if (object === undefined)
 		{
 			const vehicleType = Number(data.type) || 2;
-			object = makeRemoteVehicle(data.username || uid, vehicleType, key);
+			const vehicleModel = data.vehicleModel === 'truck' ? 'truck' : 'car';
+			object = makeRemoteVehicle(data.username || uid, vehicleType, key, vehicleModel);
 			this.remoteVehicles[key] = object;
 			this.world.graphicsWorld.add(object);
 
@@ -578,6 +598,10 @@ export class NetworkManager
 			let halfX = 0.65, halfY = 0.5, halfZ = 1.35;
 			if (vehicleType === 1) { halfX = 1.4; halfY = 0.5; halfZ = 1.5; }
 			else if (vehicleType === 3) { halfX = 1.1; halfY = 0.5; halfZ = 1.4; }
+			else if (vehicleType === 2 && vehicleModel === 'truck')
+			{
+				halfX = 0.68; halfY = 0.52; halfZ = 1.71;
+			}
 
 			body.addShape(new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)));
 			this.world.physicsWorld.addBody(body);
@@ -731,6 +755,7 @@ export class NetworkManager
 			lobby: this.lobby,
 			type: 'car',
 			key: originalKey,
+			vehicleModel: vehicle.userData.vehicleModel || 'car',
 			x: px, y: py, z: pz,
 			qx: qx, qy: qy, qz: qz, qw: qw,
 			spawnedBy: spawnedBy,
@@ -784,14 +809,16 @@ export class NetworkManager
 		if (transfer === null || transfer === undefined) return;
 		if (transfer.lobby !== this.lobby || transfer.type !== 'car') return;
 
-		remoteLoader.load('build/assets/car.glb', (gltf: any) =>
+		const isTruck = transfer.vehicleModel === 'truck';
+		remoteLoader.load(isTruck ? 'build/assets/truck.glb' : 'build/assets/car.glb', (gltf: any) =>
 		{
-			const car = new Car(gltf);
+			const car = isTruck ? new Truck(gltf) : new Car(gltf);
 			car.spawnPoint = null;
 			car.userData.spawnedBy = transfer.spawnedBy || transfer.originalOwner || this.uid;
 			car.userData.transferredSharedVehicle = true;
 			car.userData.claimedBy = this.uid;
 			car.userData.originalKey = transfer.key;
+			car.userData.vehicleModel = isTruck ? 'truck' : 'car';
 
 			const px = Number(transfer.x) || 0, py = Number(transfer.y) || 0, pz = Number(transfer.z) || 0;
 			const qx = Number(transfer.qx) || 0, qy = Number(transfer.qy) || 0, qz = Number(transfer.qz) || 0;
@@ -959,7 +986,7 @@ export class NetworkManager
 	}
 }
 
-function makeRemoteVehicle(name: string, vehicleType: number, key: string): THREE.Object3D
+function makeRemoteVehicle(name: string, vehicleType: number, key: string, vehicleModel: string = 'car'): THREE.Object3D
 {
 	const object = new THREE.Group();
 	object.name = 'RemoteVehicle_' + name;
@@ -968,6 +995,7 @@ function makeRemoteVehicle(name: string, vehicleType: number, key: string): THRE
 	let asset = 'car';
 	if (vehicleType === 1) asset = 'airplane';
 	else if (vehicleType === 3) asset = 'heli';
+	else if (vehicleType === 2 && vehicleModel === 'truck') asset = 'truck';
 
 	remoteLoader.load('build/assets/' + asset + '.glb', (gltf: any) =>
 	{

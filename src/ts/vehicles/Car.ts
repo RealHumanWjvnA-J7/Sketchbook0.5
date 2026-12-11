@@ -9,6 +9,31 @@ import { SpringSimulator } from '../physics/spring_simulation/SpringSimulator';
 import { World } from '../world/World';
 import { EntityType } from '../enums/EntityType';
 
+function carHandlingSetup(overrides?: any): any
+{
+	const setup = {
+		radius: 0.25,
+		suspensionStiffness: 20,
+		suspensionRestLength: 0.35,
+		maxSuspensionTravel: 1,
+		frictionSlip: 0.8,
+		dampingRelaxation: 2,
+		dampingCompression: 2,
+		rollInfluence: 0.8,
+		carHull: true
+	};
+
+	if (overrides !== undefined)
+	{
+		for (const key in overrides)
+		{
+			if (overrides.hasOwnProperty(key)) setup[key] = overrides[key];
+		}
+	}
+
+	return setup;
+}
+
 export class Car extends Vehicle implements IControllable
 {
 	public entityType: EntityType = EntityType.Car;
@@ -32,20 +57,11 @@ export class Car extends Vehicle implements IControllable
 	private canTiltForwards: boolean = false;
 	private characterWantsToExit: boolean = false;
 
-	constructor(gltf: any)
+	constructor(gltf: any, handlingSetup?: any)
 	{
-		super(gltf, {
-			radius: 0.25,
-			suspensionStiffness: 20,
-			suspensionRestLength: 0.35,
-			maxSuspensionTravel: 1,
-			frictionSlip: 0.8,
-			dampingRelaxation: 2,
-			dampingCompression: 2,
-			rollInfluence: 0.8,
-			carHull: true
-		});
+		super(gltf, carHandlingSetup(handlingSetup));
 
+		this.userData.vehicleModel = 'car';
 		this.readCarData(gltf);
 
 		this.collision.preStep = (body: CANNON.Body) => { this.physicsPreStep(body, this); };

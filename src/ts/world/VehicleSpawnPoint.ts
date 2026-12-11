@@ -4,6 +4,7 @@ import { World } from '../world/World';
 import { Helicopter } from '../vehicles/Helicopter';
 import { Airplane } from '../vehicles/Airplane';
 import { Car } from '../vehicles/Car';
+import { Truck } from '../vehicles/Truck';
 import * as Utils from '../core/FunctionLibrary';
 import { Vehicle } from '../vehicles/Vehicle';
 import { Character } from '../characters/Character';
@@ -91,6 +92,7 @@ export class VehicleSpawnPoint implements ISpawnPoint
 		switch (type)
 		{
 			case 'car': return new Car(model);
+			case 'truck': return new Truck(model);
 			case 'heli': return new Helicopter(model);
 			case 'airplane': return new Airplane(model);
 		}

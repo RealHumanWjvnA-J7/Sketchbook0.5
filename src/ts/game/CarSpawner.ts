@@ -4,14 +4,17 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 
 import { World } from '../world/World';
 import { Car } from '../vehicles/Car';
+import { Truck } from '../vehicles/Truck';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import * as Utils from '../core/FunctionLibrary';
 import { IUpdatable } from '../interfaces/IUpdatable';
 
+export type SpawnVehicleType = 'car' | 'truck';
+
 /**
- * Car spawner.
+ * Car + truck spawner.
  *
- * Press B (or the GUI button). An outline shows where a car would spawn;
+ * Press B (or the GUI button). An outline shows where a vehicle would spawn;
  * mouse aims; click on the canvas to place. Pointer lock is released.
  * Escape cancels.
  */
@@ -21,6 +24,7 @@ export class CarSpawner implements IUpdatable
 
 	public world: World;
 	public active: boolean = false;
+	public vehicleType: SpawnVehicleType = 'car';
 
 	private loader: GLTFLoader;
 	private outline: THREE.LineSegments;
@@ -98,15 +102,32 @@ export class CarSpawner implements IUpdatable
 
 	public toggle(): void
 	{
-		if (this.active) this.cancel(); else this.start();
+		if (this.active) this.cancel(); else this.start(this.vehicleType);
 	}
 
-	public start(): void
+	public start(vehicleType: SpawnVehicleType = 'car'): void
 	{
 		if (this.active) return;
+		this.vehicleType = vehicleType;
 		this.active = true;
 		this.outline.visible = true;
-		if (this.hintElement !== null) this.hintElement.style.display = 'block';
+
+		// Keep the existing car silhouette; show the truck's footprint for trucks.
+		if (vehicleType === 'truck')
+		{
+			this.outline.scale.set(1.32 / 1.9, 1.1 / 1.2, 3.42 / 4.3);
+		}
+		else
+		{
+			this.outline.scale.set(1, 1, 1);
+		}
+
+		if (this.hintElement !== null)
+		{
+			this.hintElement.style.display = 'block';
+			const vehicleName = vehicleType === 'truck' ? 'Truck' : 'Car';
+			this.hintElement.textContent = vehicleName + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
+		}
 
 		// Unlock the mouse
 		document.exitPointerLock();
@@ -136,7 +157,7 @@ export class CarSpawner implements IUpdatable
 		};
 
 		const spawnNow = () => {
-			this.finishPlacement(multiplayer ? network.uid : 'guest', multiplayer ? network : null);
+			this.finishPlacement(multiplayer ? network.uid : 'guest');
 		};
 
 		if (!multiplayer)
@@ -161,7 +182,7 @@ export class CarSpawner implements IUpdatable
 		return;
 	}
 
-	private finishPlacement(spawnedBy: string, network: any): void
+	private finishPlacement(spawnedBy: string): void
 	{
 		this.updateOutline();
 
@@ -178,11 +199,12 @@ export class CarSpawner implements IUpdatable
 		spawnPoint.quaternion.copy(spawnQuaternion);
 		spawnPoint.rotation.y = spawnRotation;
 
+		const vehicleType = this.vehicleType;
 		this.cancel();
 
-		this.loader.load('build/assets/car.glb', (gltf: any) =>
+		this.loader.load('build/assets/' + vehicleType + '.glb', (gltf: any) =>
 		{
-			const vehicle = new Car(gltf);
+			const vehicle = vehicleType === 'truck' ? new Truck(gltf) : new Car(gltf);
 			vehicle.spawnPoint = spawnPoint;
 			vehicle.userData.spawnedBy = spawnedBy;
 
@@ -205,17 +227,12 @@ export class CarSpawner implements IUpdatable
 			vehicle.collision.wakeUp();
 			this.world.add(vehicle);
 
-			if (network !== null && network !== undefined && network.lobby)
-			{
-				const ref = network.getDatabase().ref('lobbies/' + network.lobby + '/spawns/' + network.uid + '/count');
-				ref.transaction((current: number) => Math.min(3, (Number(current) || 0) + 1));
-			}
-
-			this.world.console?.addMessage('Car spawned. Press F near a car to enter · T resets flip.');
+			const vehicleName = vehicleType === 'truck' ? 'Truck' : 'Car';
+			this.world.console?.addMessage(vehicleName + ' spawned. Press F near a vehicle to enter · T resets flip.');
 		}, undefined, (error) =>
 		{
-			console.error('CarSpawner: failed to load car model', error);
-			this.world.console?.addMessage('Car spawn failed — car model could not be loaded.');
+			console.error('CarSpawner: failed to load vehicle model', error);
+			this.world.console?.addMessage('Vehicle spawn failed — model could not be loaded.');
 		});
 	}
 

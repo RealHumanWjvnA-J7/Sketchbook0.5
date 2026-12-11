@@ -5,5 +5,6 @@ export { Scenario } from './world/Scenario';
 export { Character } from './characters/Character';
 export { Vehicle } from './vehicles/Vehicle';
 export { Car } from './vehicles/Car';
+export { Truck } from './vehicles/Truck';
 export { Airplane } from './vehicles/Airplane';
 export { Helicopter } from './vehicles/Helicopter';
