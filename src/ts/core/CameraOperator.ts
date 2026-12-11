@@ -87,7 +87,7 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 		if (this.firstPersonView)
 		{
 			this.firstPersonYaw -= deltaX * (this.sensitivity.x / 2) * Math.PI / 180;
-			this.firstPersonPitch = Math.min(75, Math.max(-55, this.firstPersonPitch + deltaY * (this.sensitivity.y / 2)));
+			this.firstPersonPitch = Math.min(75, Math.max(-55, this.firstPersonPitch - deltaY * (this.sensitivity.y / 2)));
 			return;
 		}
 
