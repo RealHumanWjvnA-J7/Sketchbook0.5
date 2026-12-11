@@ -26,4 +26,11 @@ export declare class InputManager implements IUpdatable {
     onMouseUp(event: MouseEvent): void;
     onKeyDown(event: KeyboardEvent): void;
     onKeyUp(event: KeyboardEvent): void;
+    /**
+     * True when the world should ignore this event: main menu is open,
+     * or the event came from a text field / UI control.
+     */
+    private gameInputBlocked;
+    /** Clear held keys when the menu opens; prevents stuck movement/sprint. */
+    resetReceiverControls(): void;
 }

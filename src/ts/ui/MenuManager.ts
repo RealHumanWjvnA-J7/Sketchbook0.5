@@ -79,6 +79,9 @@ export class MenuManager
 
 	public showMainMenu(): void
 	{
+		this.world.inputManager?.resetReceiverControls();
+		if (document.pointerLockElement !== null) document.exitPointerLock();
+
 		this.visible = true;
 		this.screen = 'main';
 		this.root.style.display = 'flex';

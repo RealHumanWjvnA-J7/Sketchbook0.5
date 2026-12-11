@@ -99,6 +99,8 @@ export class InputManager implements IUpdatable
 
 	public onMouseDown(event: MouseEvent): void
 	{
+		if (this.gameInputBlocked(event)) return;
+
 		if (this.pointerLock)
 		{
 			this.domElement.requestPointerLock();
@@ -117,6 +119,8 @@ export class InputManager implements IUpdatable
 
 	public onMouseMove(event: MouseEvent): void
 	{
+		if (this.gameInputBlocked(event)) return;
+
 		if (this.inputReceiver !== undefined)
 		{
 			this.inputReceiver.handleMouseMove(event, event.movementX, event.movementY);
@@ -125,6 +129,8 @@ export class InputManager implements IUpdatable
 
 	public onMouseUp(event: MouseEvent): void
 	{
+		if (this.gameInputBlocked(event)) return;
+
 		if (!this.pointerLock)
 		{
 			this.domElement.removeEventListener('mousemove', this.boundOnMouseMove, false);
@@ -139,6 +145,8 @@ export class InputManager implements IUpdatable
 
 	public onKeyDown(event: KeyboardEvent): void
 	{
+		if (this.gameInputBlocked(event)) return;
+
 		if (this.inputReceiver !== undefined)
 		{
 			this.inputReceiver.handleKeyboardEvent(event, event.code, true);
@@ -147,9 +155,63 @@ export class InputManager implements IUpdatable
 
 	public onKeyUp(event: KeyboardEvent): void
 	{
+		if (this.gameInputBlocked(event)) return;
+
 		if (this.inputReceiver !== undefined)
 		{
 			this.inputReceiver.handleKeyboardEvent(event, event.code, false);
+		}
+	}
+
+	/**
+	 * True when the world should ignore this event: main menu is open,
+	 * or the event came from a text field / UI control.
+	 */
+	private gameInputBlocked(event: Event): boolean
+	{
+		if (this.world !== undefined && this.world.menuManager !== undefined && this.world.menuManager.visible) return true;
+
+		const target = event.target as HTMLElement;
+		if (target === null || target === undefined) return false;
+
+		const tagName = target.tagName;
+		if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable === true) return true;
+
+		const menuRoot = document.getElementById('menu-root');
+		if (menuRoot !== null && menuRoot.contains(target)) return true;
+
+		const chatPanel = document.getElementById('chat-panel');
+		if (chatPanel !== null && chatPanel.contains(target)) return true;
+
+		const gui = document.getElementById('dat-gui-container');
+		if (gui !== null && gui.contains(target)) return true;
+
+		return false;
+	}
+
+	/** Clear held keys when the menu opens; prevents stuck movement/sprint. */
+	public resetReceiverControls(): void
+	{
+		const receiver = this.inputReceiver as any;
+		if (receiver === undefined || receiver === null) return;
+
+		if (typeof receiver.resetControls === 'function')
+		{
+			receiver.resetControls();
+			return;
+		}
+
+		if (receiver.actions !== undefined)
+		{
+			for (const action in receiver.actions)
+			{
+				if (receiver.actions.hasOwnProperty(action))
+				{
+					receiver.actions[action].isPressed = false;
+					receiver.actions[action].justPressed = false;
+					receiver.actions[action].justReleased = false;
+				}
+			}
 		}
 	}
 }
