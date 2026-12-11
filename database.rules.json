@@ -77,11 +77,6 @@
       "$uid": {
         ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
       }
-    },
-
-    ".info": {
-      ".read": true,
-      ".write": false
     }
   }
 }
