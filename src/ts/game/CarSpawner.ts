@@ -67,6 +67,7 @@ export class CarSpawner implements IUpdatable
 		document.addEventListener('keydown', (event: KeyboardEvent) =>
 		{
 			if (event.repeat) return;
+			if (this.world.inputManager !== undefined && this.world.inputManager.isUiInputBlocked(event)) return;
 			if (event.code === 'KeyB')
 			{
 				event.preventDefault();

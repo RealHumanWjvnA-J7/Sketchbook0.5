@@ -30,7 +30,7 @@ export declare class InputManager implements IUpdatable {
      * True when the world should ignore this event: main menu is open,
      * or the event came from a text field / UI control.
      */
-    private gameInputBlocked;
+    isUiInputBlocked(event: Event): boolean;
     /** Clear held keys when the menu opens; prevents stuck movement/sprint. */
     resetReceiverControls(): void;
 }

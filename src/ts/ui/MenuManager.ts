@@ -80,8 +80,10 @@ export class MenuManager
 	public showMainMenu(): void
 	{
 		this.world.inputManager?.resetReceiverControls();
+		if (this.world.carSpawner !== undefined && this.world.carSpawner.active) this.world.carSpawner.cancel();
 		if (document.pointerLockElement !== null) document.exitPointerLock();
 
+		this.world.setMenuVisible(true);
 		this.visible = true;
 		this.screen = 'main';
 		this.root.style.display = 'flex';

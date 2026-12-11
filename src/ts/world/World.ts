@@ -116,6 +116,8 @@ export class World
 		// H hides / shows the menus (keep canvas + HUD)
 		document.addEventListener('keydown', (event: KeyboardEvent) =>
 		{
+			if (this.inputManager !== undefined && this.inputManager.isUiInputBlocked(event)) return;
+
 			if (event.code === 'KeyH' && !event.repeat)
 			{
 				event.preventDefault();

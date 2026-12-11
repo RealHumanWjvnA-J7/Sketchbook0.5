@@ -99,7 +99,7 @@ export class InputManager implements IUpdatable
 
 	public onMouseDown(event: MouseEvent): void
 	{
-		if (this.gameInputBlocked(event)) return;
+		if (this.isUiInputBlocked(event)) return;
 
 		if (this.pointerLock)
 		{
@@ -119,7 +119,7 @@ export class InputManager implements IUpdatable
 
 	public onMouseMove(event: MouseEvent): void
 	{
-		if (this.gameInputBlocked(event)) return;
+		if (this.isUiInputBlocked(event)) return;
 
 		if (this.inputReceiver !== undefined)
 		{
@@ -129,7 +129,7 @@ export class InputManager implements IUpdatable
 
 	public onMouseUp(event: MouseEvent): void
 	{
-		if (this.gameInputBlocked(event)) return;
+		if (this.isUiInputBlocked(event)) return;
 
 		if (!this.pointerLock)
 		{
@@ -145,7 +145,7 @@ export class InputManager implements IUpdatable
 
 	public onKeyDown(event: KeyboardEvent): void
 	{
-		if (this.gameInputBlocked(event)) return;
+		if (this.isUiInputBlocked(event)) return;
 
 		if (this.inputReceiver !== undefined)
 		{
@@ -155,7 +155,7 @@ export class InputManager implements IUpdatable
 
 	public onKeyUp(event: KeyboardEvent): void
 	{
-		if (this.gameInputBlocked(event)) return;
+		if (this.isUiInputBlocked(event)) return;
 
 		if (this.inputReceiver !== undefined)
 		{
@@ -167,7 +167,7 @@ export class InputManager implements IUpdatable
 	 * True when the world should ignore this event: main menu is open,
 	 * or the event came from a text field / UI control.
 	 */
-	private gameInputBlocked(event: Event): boolean
+	public isUiInputBlocked(event: Event): boolean
 	{
 		if (this.world !== undefined && this.world.menuManager !== undefined && this.world.menuManager.visible) return true;
 
