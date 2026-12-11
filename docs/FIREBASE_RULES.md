@@ -8,7 +8,7 @@ I cannot read your Firebase console without your login. These are the rules this
 2. Authentication → Sign-in method → **Email/Password: Enabled**
 3. Firestore Database → create database → Rules → paste `firestore.rules`
 4. Realtime Database → create database → Rules → paste `database.rules.json`
-5. Fill the web config. Either edit `src/ts/net/firebaseConfig.ts`, or use **Account Settings → Firebase web config** in the game. Paste the whole `firebaseConfig` object into the box and click Apply, which saves it in the browser and reloads. No rebuild needed for the browser-saved version.
+5. Web config is already bundled in `src/ts/net/firebaseConfig.ts`. You only need to change it if the Firebase project changes. The Account Settings form is still there as an override.
 6. In Authentication → Users, copy your UID.
 7. Realtime Database → create:
 

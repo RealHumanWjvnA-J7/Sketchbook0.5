@@ -14,13 +14,13 @@ export interface FirebaseConfigShape
 }
 
 const defaults: FirebaseConfigShape = {
-	apiKey: 'REPLACE_WITH_WEB_API_KEY',
+	apiKey: 'AIzaSyAKfEXrtBMxy6ffxUhNR1tUMp_utlyv4BI',
 	authDomain: 'multiplayer-626a6.firebaseapp.com',
 	databaseURL: 'https://multiplayer-626a6-default-rtdb.firebaseio.com',
 	projectId: 'multiplayer-626a6',
-	storageBucket: 'multiplayer-626a6.appspot.com',
-	messagingSenderId: 'REPLACE_WITH_SENDER_ID',
-	appId: 'REPLACE_WITH_APP_ID',
+	storageBucket: 'multiplayer-626a6.firebasestorage.app',
+	messagingSenderId: '341279589362',
+	appId: '1:341279589362:web:c8c792f5f0f263c858616b',
 };
 
 export const FIREBASE_CONFIG_STORAGE_KEY = 'sketchbook.firebase.config';

@@ -30,7 +30,7 @@ Static build. No download.
 - Firebase Hosting config: `firebase.json`
 - Setup: `docs/HOSTING.md`
 
-Fill Firebase web config in **Account Settings → Firebase web config**, then deploy the rules. No rebuild needed for the browser-saved config.
+Firebase web config is bundled in `src/ts/net/firebaseConfig.ts`. Players do not need to paste anything. Deploy the rules and authorize the hosting domain.
 
 ## Main menu
 
