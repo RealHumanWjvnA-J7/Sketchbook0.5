@@ -88,6 +88,7 @@ export class NetworkManager
 	private remotePlayerBodies: { [uid: string]: CANNON.Body } = {};
 	private remoteVehicleBodies: { [key: string]: CANNON.Body } = {};
 	private playerSyncTimer: number = null;
+	private publishedVehicleKeys: string[] = [];
 
 	constructor(world: World)
 	{
@@ -282,6 +283,7 @@ export class NetworkManager
 	public leaveLobby(): void
 	{
 		if (this.playerSyncTimer !== null) { window.clearInterval(this.playerSyncTimer); this.playerSyncTimer = null; }
+		this.publishedVehicleKeys = [];
 		if (this.playersRef !== null) { this.playersRef.off(); this.playersRef = null; }
 		if (this.vehiclesRef !== null) { this.vehiclesRef.off(); this.vehiclesRef = null; }
 		if (this.vehicleRef !== null)
@@ -426,15 +428,19 @@ export class NetworkManager
 
 		if (controlled !== null && controlled !== undefined && mine.indexOf(controlled) === -1) mine.push(controlled);
 
+		const currentKeys: string[] = [];
+
 		for (let i = 0; i < mine.length; i++)
 		{
 			const vehicle = mine[i] as any;
 			const p = vehicle.position;
 			const q = vehicle.quaternion;
-			this.vehicleRef.child('car' + i).update({
+			const key = 'car' + i;
+			currentKeys.push(key);
+			this.vehicleRef.child(key).update({
 				uid: this.uid,
 				username: this.username,
-				key: 'car' + i,
+				key: key,
 				type: vehicle.entityType,
 				x: p.x,
 				y: p.y,
@@ -446,6 +452,12 @@ export class NetworkManager
 				seen: firebase.database.ServerValue.TIMESTAMP,
 			});
 		}
+
+		for (const oldKey of this.publishedVehicleKeys)
+		{
+			if (currentKeys.indexOf(oldKey) === -1) this.vehicleRef.child(oldKey).remove();
+		}
+		this.publishedVehicleKeys = currentKeys;
 	}
 
 	private listenRemoteVehicles(): void

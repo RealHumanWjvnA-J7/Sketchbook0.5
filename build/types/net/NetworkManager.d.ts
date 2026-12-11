@@ -56,6 +56,7 @@ export declare class NetworkManager {
     private remotePlayerBodies;
     private remoteVehicleBodies;
     private playerSyncTimer;
+    private publishedVehicleKeys;
     constructor(world: World);
     setUserName(name: string): Promise<void>;
     signUp(name: string, password?: string): Promise<void>;

@@ -2,14 +2,12 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "presence": {
       ".read": true,
       "$uid": {
         ".write": "!newData.exists() || (newData.child('uid').val() === $uid && newData.child('username').exists())"
       }
     },
-
     "lobbies": {
       ".read": true,
       "$lobby": {
@@ -28,7 +26,10 @@
         "vehicles": {
           ".read": true,
           "$uid": {
-            ".write": "!newData.exists() || newData.hasChild('uid')"
+            ".write": "!newData.exists()",
+            "$vehicleKey": {
+              ".write": "!newData.exists() || newData.child('uid').val() === $uid"
+            }
           }
         },
         "spawns": {
@@ -39,7 +40,6 @@
         }
       }
     },
-
     "chat": {
       "$lobby": {
         "messages": {
@@ -50,7 +50,6 @@
         }
       }
     },
-
     "voice": {
       ".read": true,
       "$lobby": {
@@ -59,14 +58,12 @@
         }
       }
     },
-
     "bans": {
       ".read": true,
       "$uid": {
         ".write": "!newData.exists() || newData.child('by').val() === 'RealHumanName'"
       }
     },
-
     "moderation": {
       ".read": true,
       "$uid": {
