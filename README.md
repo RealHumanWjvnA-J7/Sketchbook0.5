@@ -25,6 +25,7 @@ Production files land in `build/`. `tools/run-webpack.js` handles webpack 4 + No
 
 Static build. No download.
 
+- Live site: https://realhumanwjvna-j7.github.io/Sketchbook0.5/
 - GitHub Pages workflow: `.github/workflows/pages.yml`
 - Firebase Hosting config: `firebase.json`
 - Setup: `docs/HOSTING.md`

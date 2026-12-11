@@ -17,7 +17,7 @@ Workflow builds `build/`, copies `index.html`, `favicon.ico`, and `build/` into 
 Expected URL:
 
 ```text
-https://realhumanwjvn-a-j7.github.io/Sketchbook0.5/
+https://realhumanwjvna-j7.github.io/Sketchbook0.5/
 ```
 
 The game uses relative paths, so it works under that subdirectory.
@@ -52,7 +52,7 @@ https://multiplayer-626a6.web.app
 3. Deploy the rules.
 4. Add your hosting domain to Firebase Auth → Settings → Authorized domains:
    - `multiplayer-626a6.web.app`
-   - `realhumanwjvn-a-j7.github.io`
+   - `realhumanwjvna-j7.github.io`
    - `localhost`
 5. Add your uid to Realtime Database: `admins/<uid>/admin = true`.
 
