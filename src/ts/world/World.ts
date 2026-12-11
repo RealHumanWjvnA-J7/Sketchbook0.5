@@ -359,6 +359,13 @@ export class World
 		this.stats.end();
 		this.stats.begin();
 
+		// Main menu covers the game; don't render the world behind it.
+		if (this.menuManager !== undefined && this.menuManager.visible)
+		{
+			this.renderDelta = this.clock.getDelta();
+			return;
+		}
+
 		// Actual rendering with FXAA / Bloom switches
 		if (this.fxaaPass !== undefined) this.fxaaPass.enabled = this.params.FXAA;
 		if (this.bloomPass !== undefined)

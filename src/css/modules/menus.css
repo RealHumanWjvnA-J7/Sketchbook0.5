@@ -12,7 +12,17 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.82);
+	background: #555;
+}
+
+body.menu-open #ui-container,
+body.menu-open #dat-gui-container,
+body.menu-open #race-hud,
+body.menu-open #chat-panel,
+body.menu-open #statsBox,
+body.menu-open .frame-counter,
+body.menu-open .car-spawner-hint {
+	display: none !important;
 }
 
 .menu-panel {

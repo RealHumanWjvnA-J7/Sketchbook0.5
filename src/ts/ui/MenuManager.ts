@@ -85,6 +85,7 @@ export class MenuManager
 
 		this.world.setMenuVisible(true);
 		this.visible = true;
+		document.body.classList.add('menu-open');
 		this.screen = 'main';
 		this.root.style.display = 'flex';
 		this.clear();
@@ -217,6 +218,7 @@ export class MenuManager
 	public hideMenu(): void
 	{
 		this.visible = false;
+		document.body.classList.remove('menu-open');
 		this.root.style.display = 'none';
 	}
 
@@ -235,7 +237,7 @@ export class MenuManager
 		this.network.leaveLobby();
 		this.hideMenu();
 		this.world.setTimeScale(1);
-		this.world.console?.addMessage('Singleplayer. Shift + H reopens menu is not bound; reload to change mode.');
+		this.world.console?.addMessage('Singleplayer. Shift + H opens the main menu.');
 	}
 
 	private startMultiplayer(): void
