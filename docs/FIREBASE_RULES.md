@@ -32,7 +32,7 @@ That is the only admin gate. The username `RealHumanName` is shown in the UI, bu
 - Lobby membership is per uid. You can only enter/leave yourself.
 - Chat messages: signed-in read; create only with your own uid; edit/delete only your own.
 - Voice signaling is per uid. You can only write your own offer/answer/candidate node.
-- Moderation (kick/ban) is admins only.
+- Moderation (kick/ban) is admins only. Ban state is stored in `bans/{uid}`.
 - Admin flag is admins only.
 - No public write access anywhere.
 
@@ -56,7 +56,7 @@ Admin panel reads:
 - `presence/{uid}` from Realtime Database
 - `lobbies/{lobby}/members/{uid}` for lobby counts
 
-Kick/ban writes `moderation/{uid}`, and the target client removes itself from the lobby. Ban also logs the target out.
+Kick/ban writes `moderation/{uid}`, and the target client removes itself from the lobby. Ban writes `bans/{uid} = true` and logs the target out.
 
 ## Deploy
 

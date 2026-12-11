@@ -353,8 +353,11 @@ export class NetworkManager
 			this.db.ref('presence').once('value').then((snap) => resolve(snap.val() || {}));
 		});
 		const usersPromise = this.firestore.collection('users').get();
+		const bansPromise = new Promise<{ [uid: string]: boolean }>((resolve) => {
+			this.db.ref('bans').once('value').then((snap) => resolve(snap.val() || {}));
+		});
 
-		return Promise.all([presencePromise, usersPromise]).then(([presence, users]) => {
+		return Promise.all([presencePromise, usersPromise, bansPromise]).then(([presence, users, bans]) => {
 			const rows: AdminUserRow[] = [];
 			users.forEach((doc) => {
 				const data = doc.data();
@@ -364,7 +367,7 @@ export class NetworkManager
 					username: data.username || doc.id,
 					online: !!(p && p.online),
 					lobby: p && p.lobby ? p.lobby : '—',
-					banned: data.banned === true,
+					banned: bans[doc.id] === true,
 				});
 			});
 			return rows;
@@ -381,7 +384,7 @@ export class NetworkManager
 	{
 		if (!this.enabled || !this.isAdmin) return;
 		this.db.ref('moderation/' + uid).set({ type: 'ban', uid: uid, by: this.username, at: Date.now() } as ModerationCommand);
-		this.firestore.collection('users').doc(uid).update({ banned: true }).catch(() => { /* ignore */ });
+		this.db.ref('bans/' + uid).set(true);
 	}
 
 	// ------------------------------------------------------------------

@@ -65,6 +65,13 @@
       }
     },
 
+    "bans": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
+      }
+    },
+
     "moderation": {
       ".read": "auth != null",
       "$uid": {
