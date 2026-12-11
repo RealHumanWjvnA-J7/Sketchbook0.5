@@ -29,11 +29,10 @@ Already configured in `firebase.json`.
 ```bash
 npm install -g firebase-tools
 firebase login
-firebase use multiplayer-626a6
 npm run deploy:all
 ```
 
-`deploy:all` deploys hosting, Firestore rules, and Realtime Database rules.  
+`.firebaserc` already points to `multiplayer-626a6`. `deploy:all` deploys hosting, Firestore rules, and Realtime Database rules.  
 Hosting only:
 
 ```bash
