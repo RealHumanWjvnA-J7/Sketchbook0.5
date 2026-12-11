@@ -21,6 +21,16 @@ Production files land in `build/`. `tools/run-webpack.js` handles webpack 4 + No
 
 `index.html` loads `build/assets/world.glb`.
 
+## Play online from the web
+
+Static build. No download.
+
+- GitHub Pages workflow: `.github/workflows/pages.yml`
+- Firebase Hosting config: `firebase.json`
+- Setup: `docs/HOSTING.md`
+
+Fill `src/ts/net/firebaseConfig.ts` and deploy the rules before multiplayer works.
+
 ## Main menu
 
 Starts when the world finishes loading.

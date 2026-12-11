@@ -15,18 +15,20 @@
   "types": "build/types/sketchbook.d.ts",
   "scripts": {
     "dev": "node tools/run-webpack.js webpack-dev-server --config webpack.dev.js",
-    "build": "node tools/run-webpack.js webpack --config webpack.prod.js"
+    "build": "node tools/run-webpack.js webpack --config webpack.prod.js",
+    "deploy:firebase": "npm run build && npx firebase-tools deploy --only hosting",
+    "deploy:all": "npm run build && npx firebase-tools deploy --only hosting,database,firestore:rules"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/swift502/Sketchbook.git"
+    "url": "https://github.com/RealHumanWjvnA-J7/Sketchbook0.5.git"
   },
   "author": "swift502 <blaha.j502@gmail.com> (http://jblaha.art/)",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/swift502/Sketchbook/issues"
+    "url": "https://github.com/RealHumanWjvnA-J7/Sketchbook0.5/issues"
   },
-  "homepage": "https://github.com/swift502/Sketchbook",
+  "homepage": "https://github.com/RealHumanWjvnA-J7/Sketchbook0.5",
   "devDependencies": {
     "@types/jquery": "^3.5.5",
     "@types/lodash": "^4.14.168",
