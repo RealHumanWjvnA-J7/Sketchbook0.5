@@ -47,7 +47,7 @@ https://multiplayer-626a6.web.app
 
 ## Required before online works
 
-1. Fill `src/ts/net/firebaseConfig.ts`.
+1. Fill the web config in **Account Settings → Firebase web config**, or edit `src/ts/net/firebaseConfig.ts` before building.
 2. Enable Email/Password auth.
 3. Deploy the rules.
 4. Add your hosting domain to Firebase Auth → Settings → Authorized domains:

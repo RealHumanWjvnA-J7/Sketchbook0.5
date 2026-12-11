@@ -30,7 +30,7 @@ Static build. No download.
 - Firebase Hosting config: `firebase.json`
 - Setup: `docs/HOSTING.md`
 
-Fill `src/ts/net/firebaseConfig.ts` and deploy the rules before multiplayer works.
+Fill Firebase web config in **Account Settings → Firebase web config**, then deploy the rules. No rebuild needed for the browser-saved config.
 
 ## Main menu
 

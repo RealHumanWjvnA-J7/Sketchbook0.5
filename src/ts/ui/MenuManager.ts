@@ -1,6 +1,7 @@
 import { World } from '../world/World';
 import { NetworkManager, LOBBY_NAMES, AdminUserRow } from '../net/NetworkManager';
 import { ChatChannel } from '../net/types';
+import { firebaseConfig, firebaseConfigured, saveFirebaseConfig, FirebaseConfigShape } from '../net/firebaseConfig';
 
 type Screen = 'main' | 'play' | 'settings' | 'account' | 'admin' | 'lobbies';
 
@@ -177,6 +178,32 @@ export class MenuManager
 		});
 
 		this.addNote('Signed in: ' + (this.network.username || 'none'));
+		this.addNote('Firebase: ' + (firebaseConfigured() && this.network.enabled ? 'online' : 'offline — fill the web config below'));
+
+		this.addTitle('Firebase web config');
+		const configKeys: (keyof FirebaseConfigShape)[] = [
+			'apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId',
+		];
+		const configInputs: { [key: string]: HTMLInputElement } = {};
+		for (const key of configKeys)
+		{
+			const input = this.addInput(key);
+			const current = String(firebaseConfig[key] || '');
+			input.value = current.indexOf('REPLACE_') === 0 ? '' : current;
+			configInputs[key] = input;
+		}
+		this.addButton('Save Firebase config + reload', () => {
+			const next: FirebaseConfigShape = Object.assign({}, firebaseConfig);
+			for (const key of configKeys)
+			{
+				const value = configInputs[key].value.trim();
+				if (value) (next as any)[key] = value;
+			}
+			saveFirebaseConfig(next);
+			window.location.reload();
+		});
+		this.addNote('Web config is public. Put it here from Firebase console → Project settings → Your apps.');
+
 		this.addButton('Back', () => this.showMainMenu());
 	}
 
