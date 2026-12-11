@@ -37,6 +37,7 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	public tiltContainer: THREE.Group;
 	public modelContainer: THREE.Group;
 	public materials: THREE.Material[] = [];
+	public currentAnimationName: string = 'idle';
 	public mixer: THREE.AnimationMixer;
 	public animations: any[];
 
@@ -514,9 +515,14 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		{
 			// gltf
 			let clip = THREE.AnimationClip.findByName( this.animations, clipName );
+			if (clip === undefined || clip === null)
+			{
+				console.error(`Animation ${clipName} not found!`);
+				return 0;
+			}
 
 			let action = this.mixer.clipAction(clip);
-			if (action === null)
+			if (action === null || action === undefined)
 			{
 				console.error(`Animation ${clipName} not found!`);
 				return 0;
@@ -525,6 +531,7 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			this.mixer.stopAllAction();
 			action.fadeIn(fadeIn);
 			action.play();
+			this.currentAnimationName = clipName;
 
 			return action.getClip().duration;
 		}

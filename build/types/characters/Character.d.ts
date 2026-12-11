@@ -21,6 +21,7 @@ export declare class Character extends THREE.Object3D implements IWorldEntity {
     tiltContainer: THREE.Group;
     modelContainer: THREE.Group;
     materials: THREE.Material[];
+    currentAnimationName: string;
     mixer: THREE.AnimationMixer;
     animations: any[];
     acceleration: THREE.Vector3;

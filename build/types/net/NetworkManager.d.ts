@@ -39,6 +39,7 @@ export declare class NetworkManager {
     onChatMessage: Array<(message: ChatMessage) => void>;
     onAdminData: Array<(users: AdminUserRow[]) => void>;
     onNotice: Array<(message: string) => void>;
+    updateOrder: number;
     private app;
     private db;
     private presenceRef;
@@ -52,6 +53,8 @@ export declare class NetworkManager {
     private originalLaunchScenario;
     private remotePlayers;
     private remoteVehicles;
+    private remotePlayerBodies;
+    private remoteVehicleBodies;
     private playerSyncTimer;
     constructor(world: World);
     setUserName(name: string): Promise<void>;
@@ -67,13 +70,20 @@ export declare class NetworkManager {
     private emitAuth;
     joinLobby(lobby: string): void;
     leaveLobby(): void;
+    update(timeStep: number): void;
     getLobbyCounts(): {
         [lobby: string]: number;
     };
     private listenLobbies;
+    private playerVehicleCollisionsEnabled;
+    applyRemoteCollisionFilter(enabled: boolean): void;
     private publishPlayer;
+    private getLocalCharacter;
     private publishVehicles;
     private listenRemoteVehicles;
+    private syncRemoteVehicleContainer;
+    private removeRemoteVehiclesForUid;
+    private removeRemoteVehicle;
     private uidFromVehicle;
     private syncRemoteVehicle;
     private listenRemotePlayers;

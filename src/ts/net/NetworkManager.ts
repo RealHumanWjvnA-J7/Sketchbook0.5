@@ -1,11 +1,18 @@
 import firebase from 'firebase/app';
+import * as CANNON from 'cannon';
 import 'firebase/database';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
+import { SkeletonUtils } from 'three/examples/jsm/utils/SkeletonUtils';
 
 import { World } from '../world/World';
+import { Character } from '../characters/Character';
+import { CollisionGroups } from '../enums/CollisionGroups';
 import { firebaseConfig, firebaseConfigured } from './firebaseConfig';
 import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
+
+const remoteLoader = new GLTFLoader();
 
 export const LOBBY_NAMES: string[] = [];
 for (let i = 1; i <= 10; i++) LOBBY_NAMES.push('Lobby' + i);
@@ -63,6 +70,7 @@ export class NetworkManager
 	public onChatMessage: Array<(message: ChatMessage) => void> = [];
 	public onAdminData: Array<(users: AdminUserRow[]) => void> = [];
 	public onNotice: Array<(message: string) => void> = [];
+	public updateOrder: number = 4.6;
 
 	private app: firebase.app.App = null;
 	private db: firebase.database.Database = null;
@@ -75,8 +83,10 @@ export class NetworkManager
 	private moderationListener: firebase.database.Reference = null;
 	private lobbyCounts: { [lobby: string]: number } = {};
 	private originalLaunchScenario: (scenarioID: string, loadingManager?: any) => void;
-	private remotePlayers: { [uid: string]: THREE.Object3D } = {};
+	private remotePlayers: { [uid: string]: RemotePlayer } = {};
 	private remoteVehicles: { [key: string]: THREE.Object3D } = {};
+	private remotePlayerBodies: { [uid: string]: CANNON.Body } = {};
+	private remoteVehicleBodies: { [key: string]: CANNON.Body } = {};
 	private playerSyncTimer: number = null;
 
 	constructor(world: World)
@@ -282,8 +292,7 @@ export class NetworkManager
 		}
 		for (const key in this.remoteVehicles)
 		{
-			this.world.graphicsWorld.remove(this.remoteVehicles[key]);
-			delete this.remoteVehicles[key];
+			this.removeRemoteVehicle(key);
 		}
 		if (this.playerRef !== null)
 		{
@@ -293,8 +302,14 @@ export class NetworkManager
 		}
 		for (const uid in this.remotePlayers)
 		{
-			this.world.graphicsWorld.remove(this.remotePlayers[uid]);
+			this.world.graphicsWorld.remove(this.remotePlayers[uid].object);
+			this.remotePlayers[uid].dispose();
 			delete this.remotePlayers[uid];
+		}
+		for (const uid in this.remotePlayerBodies)
+		{
+			this.world.physicsWorld.remove(this.remotePlayerBodies[uid]);
+			delete this.remotePlayerBodies[uid];
 		}
 		if (this.lobbyMemberRef !== null)
 		{
@@ -306,6 +321,14 @@ export class NetworkManager
 		if (this.presenceRef !== null) this.presenceRef.update({ lobby: '' });
 		this.lobby = null;
 		this.inMultiplayer = false;
+	}
+
+	public update(timeStep: number): void
+	{
+		for (const uid in this.remotePlayers)
+		{
+			this.remotePlayers[uid].update(timeStep);
+		}
 	}
 
 	public getLobbyCounts(): { [lobby: string]: number }
@@ -324,12 +347,48 @@ export class NetworkManager
 		}
 	}
 
+	private playerVehicleCollisionsEnabled(): boolean
+	{
+		return this.world.params === undefined || this.world.params.Player_Vehicle_Collisions !== false;
+	}
+
+	public applyRemoteCollisionFilter(enabled: boolean): void
+	{
+		for (const uid in this.remotePlayerBodies)
+		{
+			const body = this.remotePlayerBodies[uid];
+			body.collisionFilterMask = enabled ? -1 : ~CollisionGroups.Vehicles;
+			// If remote player is in a vehicle, remote car carries collision.
+			if (this.remotePlayers[uid] !== undefined && this.remotePlayers[uid].object.visible === false) body.collisionResponse = false;
+		}
+
+		for (const key in this.remoteVehicleBodies)
+		{
+			const body = this.remoteVehicleBodies[key];
+			body.collisionFilterMask = enabled ? -1 : ~CollisionGroups.Characters;
+		}
+
+		// Note `body.collisionFilterMask=0` is not needed; both sides check masks.
+	}
+
 	private publishPlayer(): void
 	{
-		if (!this.enabled || !this.lobby || !this.isSignedIn()) return;
-		const pos = this.world.camera.position;
-		const forward = new THREE.Vector3();
-		this.world.camera.getWorldDirection(forward);
+		if (!this.enabled || !this.lobby || !this.isSignedIn() || this.playerRef === null) return;
+
+		const character = this.getLocalCharacter();
+		if (character === null)
+		{
+			this.playerRef.update({ uid: this.uid, username: this.username, seen: firebase.database.ServerValue.TIMESTAMP });
+			return;
+		}
+
+		const pos = new THREE.Vector3();
+		character.getWorldPosition(pos);
+
+		const inVehicle = character.controlledObject !== undefined && character.controlledObject !== null;
+		const orientation = character.orientation;
+		const rotation = orientation.lengthSq() > 0.001 ? Math.atan2(orientation.x, orientation.z) : 0;
+		const animation = inVehicle ? 'sitting' : (character.currentAnimationName || 'idle');
 
 		this.playerRef.update({
 			uid: this.uid,
@@ -337,11 +396,23 @@ export class NetworkManager
 			x: pos.x,
 			y: pos.y,
 			z: pos.z,
-			rx: forward.x,
-			ry: forward.y,
-			rz: forward.z,
+			rotation: rotation,
+			animation: animation,
+			inVehicle: inVehicle,
 			seen: firebase.database.ServerValue.TIMESTAMP,
 		});
+	}
+
+	private getLocalCharacter(): Character | null
+	{
+		const receiver = this.world.inputManager.inputReceiver as any;
+		if (receiver !== undefined && receiver !== null)
+		{
+			if (receiver.characterCapsule !== undefined) return receiver as Character;
+			if (receiver.controllingCharacter !== undefined && receiver.controllingCharacter !== null) return receiver.controllingCharacter as Character;
+		}
+		if (this.world.characters.length > 0) return this.world.characters[0];
+		return null;
 	}
 
 	private publishVehicles(): void
@@ -382,16 +453,54 @@ export class NetworkManager
 		if (this.vehiclesRef === null) return;
 
 		this.vehiclesRef.on('child_added', (snap) => {
-			if (snap.key !== this.uid) this.syncRemoteVehicle(this.uidFromVehicle(snap.val()), snap.key, snap.val());
+			if (snap.key !== this.uid) this.syncRemoteVehicleContainer(snap.key, snap.val());
 		});
 		this.vehiclesRef.on('child_changed', (snap) => {
-			if (snap.key !== this.uid) this.syncRemoteVehicle(this.uidFromVehicle(snap.val()), snap.key, snap.val());
+			if (snap.key !== this.uid) this.syncRemoteVehicleContainer(snap.key, snap.val());
 		});
 		this.vehiclesRef.on('child_removed', (snap) => {
-			const key = String(snap.key) + '_' + String(snap.val() && snap.val().key ? snap.val().key : '');
-			const object = this.remoteVehicles[key];
-			if (object !== undefined) { this.world.graphicsWorld.remove(object); delete this.remoteVehicles[key]; }
+			this.removeRemoteVehiclesForUid(snap.key);
 		});
+	}
+
+	private syncRemoteVehicleContainer(uid: string, container: any): void
+	{
+		if (container === null || uid === this.uid) return;
+
+		const incomingKeys: { [key: string]: boolean } = {};
+		for (const vehicleKey in container)
+		{
+			if (!container.hasOwnProperty(vehicleKey)) continue;
+			const data = container[vehicleKey];
+			if (data === null) continue;
+			incomingKeys[uid + '_' + vehicleKey] = true;
+			this.syncRemoteVehicle(uid, vehicleKey, data);
+		}
+
+		// Clear vehicles for this uid that are no longer in the incoming container.
+		for (const key in this.remoteVehicles)
+		{
+			if (key.indexOf(uid + '_') !== 0) continue;
+			if (incomingKeys[key] === true) continue;
+			this.removeRemoteVehicle(key);
+		}
+	}
+
+	private removeRemoteVehiclesForUid(uid: string): void
+	{
+		for (const key in this.remoteVehicles)
+		{
+			if (key.indexOf(uid + '_') !== 0) continue;
+			this.removeRemoteVehicle(key);
+		}
+	}
+
+	private removeRemoteVehicle(key: string): void
+	{
+		const object = this.remoteVehicles[key];
+		if (object !== undefined) { this.world.graphicsWorld.remove(object); delete this.remoteVehicles[key]; }
+		const body = this.remoteVehicleBodies[key];
+		if (body !== undefined) { this.world.physicsWorld.remove(body); delete this.remoteVehicleBodies[key]; }
 	}
 
 	private uidFromVehicle(data: any): string
@@ -403,22 +512,44 @@ export class NetworkManager
 	{
 		if (data === null || uid === this.uid) return;
 
-		const key = vehicleKey + '_' + (data.key || 'car');
+		const key = uid + '_' + vehicleKey;
 		let object = this.remoteVehicles[key];
 		if (object === undefined)
 		{
-			object = makeRemoteVehicle(data.username || uid);
+			const vehicleType = Number(data.type) || 2;
+			object = makeRemoteVehicle(data.username || uid, vehicleType);
 			this.remoteVehicles[key] = object;
 			this.world.graphicsWorld.add(object);
+
+			const body = new CANNON.Body({ mass: 0 });
+			body.type = CANNON.Body.KINEMATIC;
+			body.collisionFilterGroup = CollisionGroups.Vehicles;
+			body.collisionFilterMask = this.playerVehicleCollisionsEnabled() ? -1 : ~CollisionGroups.Characters;
+
+			let halfX = 0.65, halfY = 0.5, halfZ = 1.35;
+			if (vehicleType === 1) { halfX = 1.4; halfY = 0.5; halfZ = 1.5; }
+			else if (vehicleType === 3) { halfX = 1.1; halfY = 0.5; halfZ = 1.4; }
+
+			body.addShape(new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)));
+			this.world.physicsWorld.addBody(body);
+			this.remoteVehicleBodies[key] = body;
 		}
 
-		object.position.set(Number(data.x) || 0, Number(data.y) || 0, Number(data.z) || 0);
-		object.quaternion.set(
-			Number(data.qx) || 0,
-			Number(data.qy) || 0,
-			Number(data.qz) || 0,
-			data.qw === undefined ? 1 : Number(data.qw)
-		);
+			const px = Number(data.x) || 0, py = Number(data.y) || 0, pz = Number(data.z) || 0;
+		const qx = Number(data.qx) || 0, qy = Number(data.qy) || 0, qz = Number(data.qz) || 0;
+		const qw = data.qw === undefined ? 1 : Number(data.qw);
+
+		object.position.set(px, py, pz);
+		object.quaternion.set(qx, qy, qz, qw);
+
+		const body = this.remoteVehicleBodies[key];
+		if (body !== undefined)
+		{
+			body.position.set(px, py, pz);
+			body.quaternion.set(qx, qy, qz, qw);
+			body.velocity.setZero();
+			body.angularVelocity.setZero();
+		}
 	}
 
 	private listenRemotePlayers(): void
@@ -428,8 +559,18 @@ export class NetworkManager
 		this.playersRef.on('child_added', (snap) => this.syncRemotePlayer(snap.key, snap.val()));
 		this.playersRef.on('child_changed', (snap) => this.syncRemotePlayer(snap.key, snap.val()));
 		this.playersRef.on('child_removed', (snap) => {
-			const object = this.remotePlayers[snap.key];
-			if (object !== undefined) { this.world.graphicsWorld.remove(object); delete this.remotePlayers[snap.key]; }
+			const remote = this.remotePlayers[snap.key];
+			if (remote !== undefined)
+			{
+				this.world.graphicsWorld.remove(remote.object);
+				remote.dispose();
+				delete this.remotePlayers[snap.key];
+				if (this.remotePlayerBodies[snap.key] !== undefined)
+				{
+					this.world.physicsWorld.remove(this.remotePlayerBodies[snap.key]);
+					delete this.remotePlayerBodies[snap.key];
+				}
+			}
 		});
 	}
 
@@ -437,17 +578,54 @@ export class NetworkManager
 	{
 		if (uid === this.uid || data === null) return;
 
-		let object = this.remotePlayers[uid];
-		if (object === undefined)
+		let remote = this.remotePlayers[uid];
+		if (remote === undefined)
 		{
-			object = makeRemoteAvatar(data.username || uid);
-			this.remotePlayers[uid] = object;
-			this.world.graphicsWorld.add(object);
+			remote = new RemotePlayer(data.username || uid);
+			this.remotePlayers[uid] = remote;
+			this.world.graphicsWorld.add(remote.object);
+
+			const body = new CANNON.Body({ mass: 0 });
+			body.type = CANNON.Body.KINEMATIC;
+			body.collisionFilterGroup = CollisionGroups.Characters;
+			body.collisionFilterMask = this.playerVehicleCollisionsEnabled() ? -1 : ~CollisionGroups.Vehicles;
+			body.addShape(new CANNON.Box(new CANNON.Vec3(0.25, 0.57, 0.25)));
+			this.world.physicsWorld.addBody(body);
+			this.remotePlayerBodies[uid] = body;
+			remote.setupMaterials((material) => {
+				this.world.sky?.csm?.setupMaterial(material);
+				material.needsUpdate = true;
+			});
 		}
 
-		object.position.set(Number(data.x) || 0, Number(data.y) || 0, Number(data.z) || 0);
-		const forward = new THREE.Vector3(Number(data.rx) || 0, Number(data.ry) || 0, Number(data.rz) || 1);
-		if (forward.lengthSq() > 0.001) object.rotation.y = Math.atan2(forward.x, forward.z);
+		remote.object.position.set(Number(data.x) || 0, Number(data.y) || 0, Number(data.z) || 0);
+
+		if (typeof data.rotation === 'number')
+		{
+			remote.object.rotation.y = data.rotation;
+		}
+		else
+		{
+			// Backwards compatibility with older camera-direction packets.
+			const forward = new THREE.Vector3(Number(data.rx) || 0, Number(data.ry) || 0, Number(data.rz) || 1);
+			if (forward.lengthSq() > 0.001) remote.object.rotation.y = Math.atan2(forward.x, forward.z);
+		}
+
+		remote.play(data.animation || 'idle');
+		remote.setInVehicle(data.inVehicle === true);
+
+		const body = this.remotePlayerBodies[uid];
+		if (body !== undefined)
+		{
+			body.position.set(Number(data.x) || 0, Number(data.y) || 0, Number(data.z) || 0);
+			body.velocity.setZero();
+			body.angularVelocity.setZero();
+			if (typeof data.rotation === 'number')
+			{
+				body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), data.rotation);
+			}
+			body.collisionResponse = data.inVehicle === true ? false : true;
+		}
 	}
 
 	private installScenarioRestriction(): void
@@ -555,36 +733,131 @@ export class NetworkManager
 	}
 }
 
-function makeRemoteVehicle(name: string): THREE.Object3D
+function makeRemoteVehicle(name: string, vehicleType: number): THREE.Object3D
 {
-	const mesh = new THREE.Mesh(
-		new THREE.BoxGeometry(1.2, 0.5, 2.4),
-		new THREE.MeshBasicMaterial({ color: 0x888888, wireframe: true })
-	);
-	mesh.name = 'RemoteVehicle_' + name;
-	mesh.userData.noLOD = true;
-	return mesh;
+	const object = new THREE.Group();
+	object.name = 'RemoteVehicle_' + name;
+	object.userData.noLOD = true;
+
+	let asset = 'car';
+	if (vehicleType === 1) asset = 'airplane';
+	else if (vehicleType === 3) asset = 'heli';
+
+	remoteLoader.load('build/assets/' + asset + '.glb', (gltf: any) =>
+	{
+		const scene = gltf.scene.clone(true);
+		scene.traverse((child: any) =>
+		{
+			if (child.isMesh)
+			{
+				child.castShadow = true;
+				child.receiveShadow = true;
+			}
+			if (child.userData !== undefined && (child.userData.data === 'collision' || child.userData.data === 'navmesh')) child.visible = false;
+		});
+		object.add(scene);
+	});
+
+	return object;
 }
 
-function makeRemoteAvatar(name: string): THREE.Object3D
+class RemotePlayer
 {
-	const group = new THREE.Group();
-	group.name = 'RemotePlayer_' + name;
-	group.userData.noLOD = true;
+	public object: THREE.Group;
+	public username: string;
 
-	const body = new THREE.Mesh(
-		new THREE.BoxGeometry(0.55, 1.1, 0.35),
-		new THREE.MeshLambertMaterial({ color: 0xbbbbbb })
-	);
-	body.position.y = 0.55;
+	private mixer: THREE.AnimationMixer = null;
+	private animations: THREE.AnimationClip[] = [];
+	private currentAnimation: string = '';
+	private inVehicle: boolean = false;
+	private disposed: boolean = false;
 
-	const head = new THREE.Mesh(
-		new THREE.SphereGeometry(0.25, 12, 12),
-		new THREE.MeshLambertMaterial({ color: 0xffffff })
-	);
-	head.position.y = 1.3;
+	constructor(name: string)
+	{
+		this.username = name;
+		this.object = new THREE.Group();
+		this.object.name = 'RemotePlayer_' + name;
+		this.object.userData.noLOD = true;
 
-	group.add(body);
-	group.add(head);
-	return group;
+		remoteLoader.load('build/assets/boxman.glb', (gltf: any) =>
+		{
+			if (this.disposed) return;
+
+			const scene = SkeletonUtils.clone(gltf.scene) as THREE.Object3D;
+			scene.position.y = -0.57;
+			scene.traverse((child: any) =>
+			{
+				if (child.isMesh)
+				{
+					child.castShadow = true;
+					child.receiveShadow = true;
+				}
+			});
+
+			this.object.add(scene);
+			this.mixer = new THREE.AnimationMixer(scene);
+			this.animations = gltf.animations || [];
+			this.currentAnimation = '';
+			this.play('idle');
+		});
+	}
+
+	public play(animationName: string): void
+	{
+		if (animationName === this.currentAnimation) return;
+		this.currentAnimation = animationName;
+
+		if (this.mixer === null || this.animations.length === 0) return;
+
+		const clip = THREE.AnimationClip.findByName(this.animations, animationName);
+		if (clip === undefined || clip === null)
+		{
+			if (animationName !== 'idle') this.play('idle');
+			return;
+		}
+
+		const action = this.mixer.clipAction(clip);
+		if (action === null || action === undefined) return;
+		this.mixer.stopAllAction();
+		action.fadeIn(0.12);
+		action.play();
+	}
+
+	public setInVehicle(inVehicle: boolean): void
+	{
+		if (this.inVehicle === inVehicle) return;
+		this.inVehicle = inVehicle;
+		this.object.visible = !inVehicle;
+	}
+
+	public update(timeStep: number): void
+	{
+		if (this.mixer !== null) this.mixer.update(timeStep);
+	}
+
+	public setupMaterials(callback: (material: THREE.Material) => void): void
+	{
+		this.object.traverse((child) => {
+			const mesh = child as THREE.Mesh;
+			if (!mesh.isMesh || mesh.material === undefined || mesh.material === null) return;
+			if (Array.isArray(mesh.material)) mesh.material.forEach(callback); else callback(mesh.material);
+		});
+
+		// Materials may load after setup; re-run once scene has children.
+		const interval = window.setInterval(() => {
+			if (this.disposed || this.object.children.length === 0) return;
+			window.clearInterval(interval);
+			this.object.traverse((child) => {
+				const mesh = child as THREE.Mesh;
+				if (!mesh.isMesh || mesh.material === undefined || mesh.material === null) return;
+				if (Array.isArray(mesh.material)) mesh.material.forEach(callback); else callback(mesh.material);
+			});
+		}, 100);
+	}
+
+	public dispose(): void
+	{
+		this.disposed = true;
+		if (this.mixer !== null) { this.mixer.stopAllAction(); this.mixer = null; }
+	}
 }

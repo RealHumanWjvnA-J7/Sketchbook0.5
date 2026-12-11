@@ -76,6 +76,8 @@ Admin in guest mode is name-gated in the client only. It is not secure.
 
 ## Multiplayer limits
 
+Remote sync is client-side + render-local. Collision proxies and poses are synchronized, but physics is not server-authoritative.
+
 - Scenarios restricted to:
   - Loop Ramp
   - Mega Ramp
@@ -83,6 +85,9 @@ Admin in guest mode is name-gated in the client only. It is not secure.
   - Free Roam (Aviation)
 - 3 spawned vehicles per player. `B` or **Spawn → Spawn car** still works, then stops at 3.
 - Lobbies are backed by Firebase Realtime Database presence.
+- Remote players use the real `boxman.glb` model, synced position/rotation, and current animations.
+- Vehicle pose sync; remote cars/planes/helicopters render with their real models.
+- Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**.
 - Text chat: Global + Proximity.
 - Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. Microphone permission required.
 

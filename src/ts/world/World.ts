@@ -218,6 +218,7 @@ export class World
 
 		// Accounts, lobbies, chat, voice + main menu
 		this.networkManager = new NetworkManager(this);
+		this.registerUpdatable(this.networkManager);
 		this.menuManager = new MenuManager(this, this.networkManager);
 		
 		// Load scene if path is supplied
@@ -563,6 +564,7 @@ export class World
 		const on = this.params.Player_Vehicle_Collisions !== false;
 		for (const character of this.characters) character.applyPlayerCollisionFilter(on);
 		for (const vehicle of this.vehicles) vehicle.applyPlayerCollisionFilter(on);
+		if (this.networkManager !== undefined) this.networkManager.applyRemoteCollisionFilter(on);
 	}
 
 	public toggleMenu(): void
