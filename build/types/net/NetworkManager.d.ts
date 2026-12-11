@@ -45,10 +45,13 @@ export declare class NetworkManager {
     private lobbyMemberRef;
     private playerRef;
     private playersRef;
+    private vehicleRef;
+    private vehiclesRef;
     private moderationListener;
     private lobbyCounts;
     private originalLaunchScenario;
     private remotePlayers;
+    private remoteVehicles;
     private playerSyncTimer;
     constructor(world: World);
     setUserName(name: string): Promise<void>;
@@ -69,6 +72,10 @@ export declare class NetworkManager {
     };
     private listenLobbies;
     private publishPlayer;
+    private publishVehicles;
+    private listenRemoteVehicles;
+    private uidFromVehicle;
+    private syncRemoteVehicle;
     private listenRemotePlayers;
     private syncRemotePlayer;
     private installScenarioRestriction;

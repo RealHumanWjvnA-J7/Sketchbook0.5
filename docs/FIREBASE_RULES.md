@@ -34,7 +34,7 @@ Firestore is unused. `firestore.rules` denies everything; you can ignore Firesto
 
 ## What the rules allow
 
-- Presence, lobby members, player positions: read by anyone; write only to your own uid path.
+- Presence, lobby members, player positions, vehicle positions: read by anyone; write only to your own uid path.
 - Spawn counts: capped at 3.
 - Chat: create messages with uid + username.
 - Voice signaling: write only to your own uid path.

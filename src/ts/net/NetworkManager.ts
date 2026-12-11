@@ -70,10 +70,13 @@ export class NetworkManager
 	private lobbyMemberRef: firebase.database.Reference = null;
 	private playerRef: firebase.database.Reference = null;
 	private playersRef: firebase.database.Reference = null;
+	private vehicleRef: firebase.database.Reference = null;
+	private vehiclesRef: firebase.database.Reference = null;
 	private moderationListener: firebase.database.Reference = null;
 	private lobbyCounts: { [lobby: string]: number } = {};
 	private originalLaunchScenario: (scenarioID: string, loadingManager?: any) => void;
 	private remotePlayers: { [uid: string]: THREE.Object3D } = {};
+	private remoteVehicles: { [key: string]: THREE.Object3D } = {};
 	private playerSyncTimer: number = null;
 
 	constructor(world: World)
@@ -250,8 +253,17 @@ export class NetworkManager
 		this.playersRef = this.db.ref('lobbies/' + lobby + '/players');
 		this.listenRemotePlayers();
 
-		this.playerSyncTimer = window.setInterval(() => this.publishPlayer(), 100);
+		this.vehicleRef = this.db.ref('lobbies/' + lobby + '/vehicles/' + this.uid);
+		this.vehicleRef.onDisconnect().remove();
+		this.vehiclesRef = this.db.ref('lobbies/' + lobby + '/vehicles');
+		this.listenRemoteVehicles();
+
+		this.playerSyncTimer = window.setInterval(() => {
+			this.publishPlayer();
+			this.publishVehicles();
+		}, 100);
 		this.publishPlayer();
+		this.publishVehicles();
 
 		this.voice.start();
 		this.notice('Joined ' + lobby + '.');
@@ -261,6 +273,18 @@ export class NetworkManager
 	{
 		if (this.playerSyncTimer !== null) { window.clearInterval(this.playerSyncTimer); this.playerSyncTimer = null; }
 		if (this.playersRef !== null) { this.playersRef.off(); this.playersRef = null; }
+		if (this.vehiclesRef !== null) { this.vehiclesRef.off(); this.vehiclesRef = null; }
+		if (this.vehicleRef !== null)
+		{
+			this.vehicleRef.onDisconnect().cancel();
+			this.vehicleRef.remove();
+			this.vehicleRef = null;
+		}
+		for (const key in this.remoteVehicles)
+		{
+			this.world.graphicsWorld.remove(this.remoteVehicles[key]);
+			delete this.remoteVehicles[key];
+		}
 		if (this.playerRef !== null)
 		{
 			this.playerRef.onDisconnect().cancel();
@@ -318,6 +342,83 @@ export class NetworkManager
 			rz: forward.z,
 			seen: firebase.database.ServerValue.TIMESTAMP,
 		});
+	}
+
+	private publishVehicles(): void
+	{
+		if (!this.enabled || !this.lobby || !this.isSignedIn() || this.vehicleRef === null) return;
+
+		const receiver = this.world.inputManager.inputReceiver as any;
+		const controlled = receiver !== undefined && receiver !== null ? receiver.controlledObject : null;
+		const mine = this.world.vehicles.filter((vehicle: any) =>
+			vehicle.userData !== undefined && vehicle.userData.spawnedBy === this.uid);
+
+		if (controlled !== null && controlled !== undefined && mine.indexOf(controlled) === -1) mine.push(controlled);
+
+		for (let i = 0; i < mine.length; i++)
+		{
+			const vehicle = mine[i] as any;
+			const p = vehicle.position;
+			const q = vehicle.quaternion;
+			this.vehicleRef.child('car' + i).update({
+				uid: this.uid,
+				username: this.username,
+				key: 'car' + i,
+				type: vehicle.entityType,
+				x: p.x,
+				y: p.y,
+				z: p.z,
+				qx: q.x,
+				qy: q.y,
+				qz: q.z,
+				qw: q.w,
+				seen: firebase.database.ServerValue.TIMESTAMP,
+			});
+		}
+	}
+
+	private listenRemoteVehicles(): void
+	{
+		if (this.vehiclesRef === null) return;
+
+		this.vehiclesRef.on('child_added', (snap) => {
+			if (snap.key !== this.uid) this.syncRemoteVehicle(this.uidFromVehicle(snap.val()), snap.key, snap.val());
+		});
+		this.vehiclesRef.on('child_changed', (snap) => {
+			if (snap.key !== this.uid) this.syncRemoteVehicle(this.uidFromVehicle(snap.val()), snap.key, snap.val());
+		});
+		this.vehiclesRef.on('child_removed', (snap) => {
+			const key = String(snap.key) + '_' + String(snap.val() && snap.val().key ? snap.val().key : '');
+			const object = this.remoteVehicles[key];
+			if (object !== undefined) { this.world.graphicsWorld.remove(object); delete this.remoteVehicles[key]; }
+		});
+	}
+
+	private uidFromVehicle(data: any): string
+	{
+		return data !== null && typeof data.uid === 'string' ? data.uid : 'unknown';
+	}
+
+	private syncRemoteVehicle(uid: string, vehicleKey: string, data: any): void
+	{
+		if (data === null || uid === this.uid) return;
+
+		const key = vehicleKey + '_' + (data.key || 'car');
+		let object = this.remoteVehicles[key];
+		if (object === undefined)
+		{
+			object = makeRemoteVehicle(data.username || uid);
+			this.remoteVehicles[key] = object;
+			this.world.graphicsWorld.add(object);
+		}
+
+		object.position.set(Number(data.x) || 0, Number(data.y) || 0, Number(data.z) || 0);
+		object.quaternion.set(
+			Number(data.qx) || 0,
+			Number(data.qy) || 0,
+			Number(data.qz) || 0,
+			data.qw === undefined ? 1 : Number(data.qw)
+		);
 	}
 
 	private listenRemotePlayers(): void
@@ -452,6 +553,17 @@ export class NetworkManager
 		for (const handler of this.onNotice) handler(message);
 		this.world.console?.addMessage(message);
 	}
+}
+
+function makeRemoteVehicle(name: string): THREE.Object3D
+{
+	const mesh = new THREE.Mesh(
+		new THREE.BoxGeometry(1.2, 0.5, 2.4),
+		new THREE.MeshBasicMaterial({ color: 0x888888, wireframe: true })
+	);
+	mesh.name = 'RemoteVehicle_' + name;
+	mesh.userData.noLOD = true;
+	return mesh;
 }
 
 function makeRemoteAvatar(name: string): THREE.Object3D

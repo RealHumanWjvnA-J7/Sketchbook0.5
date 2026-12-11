@@ -66,7 +66,7 @@ Rules:
 
 Rules allow:
 
-- presence, lobby seats, player positions per uid
+- presence, lobby seats, player + vehicle positions per uid
 - chat with uid + username
 - voice signaling per uid
 - 3 vehicle spawns per uid

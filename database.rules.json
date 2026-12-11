@@ -25,6 +25,12 @@
             ".write": "!newData.exists() || newData.child('uid').val() === $uid"
           }
         },
+        "vehicles": {
+          ".read": true,
+          "$uid": {
+            ".write": "!newData.exists() || newData.hasChild('uid')"
+          }
+        },
         "spawns": {
           ".read": true,
           "$uid": {
