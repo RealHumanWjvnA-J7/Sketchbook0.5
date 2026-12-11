@@ -99,7 +99,7 @@ export class MenuManager
 		if (this.network.isAdmin) this.addButton('Admin', () => this.showAdmin());
 
 		this.addNote(this.network.isSignedIn()
-			? 'Signed in as ' + this.network.username + (this.network.isAdmin ? ' (admin)' : '')
+			? 'Playing as ' + this.network.username + (this.network.isAdmin ? ' (admin)' : '')
 			: 'Not signed in — singleplayer is still available.');
 		this.refreshStatus();
 	}
@@ -122,7 +122,7 @@ export class MenuManager
 
 		if (!this.network.isSignedIn())
 		{
-			this.addNote('Sign in to join a lobby.');
+			this.addNote('Set a User Name to join a lobby.');
 		}
 
 		const counts = this.network.getLobbyCounts();
@@ -131,7 +131,7 @@ export class MenuManager
 			this.addButton(lobby + '  (' + (counts[lobby] || 0) + ')', () => {
 				if (!this.network.isSignedIn())
 				{
-					this.setStatus('Sign in first to join ' + lobby + '.');
+					this.setStatus('Set a User Name first for ' + lobby + '.');
 					this.showAccount();
 					return;
 				}
@@ -165,19 +165,16 @@ export class MenuManager
 		this.addTitle('Account Settings');
 
 		const userName = this.addInput('User Name');
-		const password = this.addInput('Password', true);
+		userName.value = this.network.username;
 
-		this.addButton('Sign in', () => {
-			this.network.signUp(userName.value, password.value).then(() => this.showAccount()).catch((e) => this.setStatus(e.message));
+		this.addButton('Save User Name', () => {
+			this.network.setUserName(userName.value).then(() => this.showAccount()).catch((e) => this.setStatus(e.message));
 		}, true);
-		this.addButton('Log in', () => {
-			this.network.logIn(userName.value, password.value).then(() => this.showAccount()).catch((e) => this.setStatus(e.message));
-		});
 		this.addButton('Log out', () => {
 			this.network.logOut().then(() => this.showAccount()).catch((e) => this.setStatus(e.message));
 		});
 
-		this.addNote('Signed in: ' + (this.network.username || 'none'));
+		this.addNote('Playing as: ' + (this.network.username || 'none'));
 		this.addNote('Firebase: ' + (firebaseConfigured() && this.network.enabled ? 'online' : 'offline — fill the web config below'));
 
 		this.addTitle('Firebase web config');

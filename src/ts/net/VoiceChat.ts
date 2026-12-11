@@ -241,7 +241,7 @@ export class VoiceChat
 	private publishPosition(): void
 	{
 		if (!this.running || !this.uid) return;
-		this.voiceRef(this.uid).update({ position: this.network.world.camera.position.toArray() });
+		this.voiceRef(this.uid).update({ uid: this.uid, position: this.network.world.camera.position.toArray() });
 	}
 
 	private updateGains(): void

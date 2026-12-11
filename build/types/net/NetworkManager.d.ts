@@ -1,18 +1,10 @@
 import firebase from 'firebase/app';
-import 'firebase/auth';
 import 'firebase/database';
-import 'firebase/firestore';
 import { World } from '../world/World';
 import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
 export declare const LOBBY_NAMES: string[];
 export declare const MULTIPLAYER_SCENARIOS: string[];
-export interface PresenceEntry {
-    uid: string;
-    username: string;
-    lobby: string;
-    online: boolean;
-}
 export interface AdminUserRow {
     uid: string;
     username: string;
@@ -26,10 +18,14 @@ export interface ModerationCommand {
     by: string;
     at: number;
 }
+/**
+ * Guest multiplayer. No passwords, no Firebase Auth.
+ * Identity is a username + a locally generated uid, written to RTDB.
+ */
 export declare class NetworkManager {
     world: World;
     enabled: boolean;
-    user: firebase.User;
+    user: any;
     username: string;
     uid: string;
     isAdmin: boolean;
@@ -45,21 +41,26 @@ export declare class NetworkManager {
     onNotice: Array<(message: string) => void>;
     private app;
     private db;
-    private firestore;
-    private auth;
     private presenceRef;
     private lobbyMemberRef;
+    private playerRef;
+    private playersRef;
+    private moderationListener;
     private lobbyCounts;
     private originalLaunchScenario;
-    private moderationListener;
+    private remotePlayers;
+    private playerSyncTimer;
     constructor(world: World);
-    signUp(userName: string, password: string): Promise<void>;
-    logIn(userName: string, password: string): Promise<void>;
+    setUserName(name: string): Promise<void>;
+    signUp(name: string, password?: string): Promise<void>;
+    logIn(name: string, password?: string): Promise<void>;
     logOut(): Promise<void>;
     isSignedIn(): boolean;
-    private emailForName;
+    private loadGuest;
+    private saveGuest;
+    private createUid;
     private validateUserName;
-    private handleAuth;
+    private applyIdentity;
     private emitAuth;
     joinLobby(lobby: string): void;
     leaveLobby(): void;
@@ -67,6 +68,9 @@ export declare class NetworkManager {
         [lobby: string]: number;
     };
     private listenLobbies;
+    private publishPlayer;
+    private listenRemotePlayers;
+    private syncRemotePlayer;
     private installScenarioRestriction;
     sendChat(text: string, channel: ChatChannel, radius: number): void;
     listenChat(): void;
@@ -74,6 +78,6 @@ export declare class NetworkManager {
     kick(uid: string): void;
     ban(uid: string): void;
     getDatabase(): firebase.database.Database;
-    getAuth(): firebase.auth.Auth;
+    getAuth(): any;
     notice(message: string): void;
 }

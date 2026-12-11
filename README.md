@@ -30,7 +30,7 @@ Static build. No download.
 - Firebase Hosting config: `firebase.json`
 - Setup: `docs/HOSTING.md`
 
-Firebase web config is bundled in `src/ts/net/firebaseConfig.ts`. Players do not need to paste anything. Deploy the rules and authorize the hosting domain.
+Firebase web config is bundled. Players only type a User Name. No passwords, no auth setup, no authorized domains. Deploy the Realtime Database rules.
 
 ## Main menu
 
@@ -40,8 +40,8 @@ Starts when the world finishes loading.
   - Play Singleplayer
   - Play Multiplayer → 10 lobbies (`Lobby1`–`Lobby10`) with live player counts
 - **Settings** — current game settings, chat, voice, UI transparency
-- **Account Settings** — User Name, Password, Sign in / Log in / Log out
-- **Admin** — only when `/admins/<uid>/admin` is `true` in Realtime Database
+- **Account Settings** — User Name only
+- **Admin** — appears for User Name `RealHumanName` (client-side only in guest mode)
 
 `H` hides menus + controls. `Shift + H` opens the main menu again. Frames/HUD stay visible.
 
@@ -55,28 +55,24 @@ Cars use a 14-vertex convex hull plus rounded corner spheres instead of the flat
 
 Project: `multiplayer-626a6`
 
-Fill `src/ts/net/firebaseConfig.ts` with the web config from Firebase console. The console URL does not expose API keys, so I cannot fill them from here.
+Guest mode. No passwords. No Firebase Auth. No Firestore.
 
-Rules are in:
+Rules:
 
-- `firestore.rules`
-- `database.rules.json`
+- `database.rules.json` — paste in Realtime Database → Rules
+- `firestore.rules` — locked to deny all; unused
 - `firebase.json`
+- Full setup: `docs/FIREBASE_RULES.md`
 
-Full setup is in `docs/FIREBASE_RULES.md`.
+Rules allow:
 
-Short version:
+- presence, lobby seats, player positions per uid
+- chat with uid + username
+- voice signaling per uid
+- 3 vehicle spawns per uid
+- moderation/bans only with `by: "RealHumanName"`
 
-- Email/Password auth on.
-- Signed-in users read profiles + presence.
-- Users write only their own data.
-- Lobby membership is per uid.
-- Chat writes must carry your uid.
-- Voice signaling is per uid.
-- Kick/ban and admin flag are admins only.
-- Add your uid to Realtime Database: `admins/<uid>/admin = true`. That is the admin gate. The name `RealHumanName` alone does not unlock it.
-
-Username sign-in maps to `<lowercase-name>@sketchbook.local`. Type a full email if you want real email login.
+Admin in guest mode is name-gated in the client only. It is not secure.
 
 ## Multiplayer limits
 

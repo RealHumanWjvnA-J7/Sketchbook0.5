@@ -3,43 +3,32 @@
     ".read": false,
     ".write": false,
 
-    "admins": {
-      ".read": "auth != null",
-      "$uid": {
-        "admin": {
-          ".read": "auth != null",
-          ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
-        }
-      }
-    },
-
-    "users": {
-      ".read": "auth != null",
-      "$uid": {
-        ".write": "auth != null && auth.uid === $uid"
-      }
-    },
-
     "presence": {
-      ".read": "auth != null",
+      ".read": true,
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "!newData.exists() || (newData.child('uid').val() === $uid && newData.child('username').exists())"
       }
     },
 
     "lobbies": {
-      ".read": "auth != null",
+      ".read": true,
       "$lobby": {
         "members": {
-          ".read": "auth != null",
+          ".read": true,
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid"
+            ".write": "!newData.exists() || (newData.child('uid').val() === $uid && newData.child('username').exists())"
+          }
+        },
+        "players": {
+          ".read": true,
+          "$uid": {
+            ".write": "!newData.exists() || newData.child('uid').val() === $uid"
           }
         },
         "spawns": {
-          ".read": "auth != null",
+          ".read": true,
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.val() <= 3)"
+            ".write": "newData.val() <= 3"
           }
         }
       }
@@ -48,34 +37,34 @@
     "chat": {
       "$lobby": {
         "messages": {
-          ".read": "auth != null",
+          ".read": true,
           "$message": {
-            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
+            ".write": "!data.exists() && newData.child('uid').exists() && newData.child('username').exists()"
           }
         }
       }
     },
 
     "voice": {
-      ".read": "auth != null",
+      ".read": true,
       "$lobby": {
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid"
+          ".write": "!newData.exists() || newData.child('uid').val() === $uid || newData.hasChild('offers') || newData.hasChild('answers') || newData.hasChild('candidates')"
         }
       }
     },
 
     "bans": {
-      ".read": "auth != null",
+      ".read": true,
       "$uid": {
-        ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
+        ".write": "!newData.exists() || newData.child('by').val() === 'RealHumanName'"
       }
     },
 
     "moderation": {
-      ".read": "auth != null",
+      ".read": true,
       "$uid": {
-        ".write": "auth != null && root.child('admins/' + auth.uid + '/admin').val() === true"
+        ".write": "!newData.exists() || newData.child('by').val() === 'RealHumanName'"
       }
     }
   }
