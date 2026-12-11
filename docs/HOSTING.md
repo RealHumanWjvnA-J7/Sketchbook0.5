@@ -10,6 +10,8 @@ Already configured: `.github/workflows/pages.yml`.
 2. Build and deployment → Source: **GitHub Actions**
 3. Push to `main`.
 
+If the `deploy pages` workflow fails at `actions/deploy-pages@v4`, Pages is still disabled or Source is still `None`. The Pages API returns 404 until it is enabled. Enable it, then re-run the failed workflow from the Actions tab.
+
 Workflow builds `build/`, copies `index.html`, `favicon.ico`, and `build/` into a site, then deploys.
 
 Expected URL:
