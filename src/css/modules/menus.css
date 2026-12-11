@@ -146,13 +146,30 @@ body.menu-open .car-spawner-hint {
 }
 
 .menu-setting input[type='text'],
-.menu-setting input[type='password'] {
+.menu-setting input[type='password'],
+.menu-setting .menu-textarea {
 	width: 210px;
 	background: #000;
 	border: 1px solid #555;
 	color: #fff;
 	padding: 6px;
 	font-family: 'Cutive Mono', monospace;
+}
+
+.menu-setting-textarea {
+	align-items: flex-start;
+}
+
+.menu-setting .menu-textarea {
+	width: min(280px, 60vw);
+	background: #000;
+	border: 1px solid #555;
+	color: #fff;
+	padding: 6px;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 11px;
+	resize: vertical;
+	outline: none;
 }
 
 .menu-table-wrap {

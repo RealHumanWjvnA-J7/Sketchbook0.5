@@ -202,7 +202,22 @@ export class MenuManager
 			saveFirebaseConfig(next);
 			window.location.reload();
 		});
-		this.addNote('Web config is public. Put it here from Firebase console → Project settings → Your apps.');
+
+		this.addNote('Or paste the whole firebaseConfig object from Firebase console:');
+		const pasteConfig = this.addTextArea('Paste config');
+		pasteConfig.placeholder = 'const firebaseConfig = { apiKey: "...", authDomain: "...", ... };';
+		this.addButton('Apply pasted config + reload', () => {
+			const parsed = this.parseFirebaseConfig(pasteConfig.value);
+			if (parsed === null)
+			{
+				this.setStatus('Could not read that config. Paste the firebaseConfig object.');
+				return;
+			}
+			saveFirebaseConfig(parsed);
+			window.location.reload();
+		});
+
+		this.addNote('Web config is public. Do not paste service accounts or private keys.');
 
 		this.addButton('Back', () => this.showMainMenu());
 	}
@@ -524,6 +539,51 @@ export class MenuManager
 		row.appendChild(input);
 		this.content.appendChild(row);
 		return input;
+	}
+
+	private addTextArea(labelText: string): HTMLTextAreaElement
+	{
+		const row = document.createElement('label');
+		row.className = 'menu-setting menu-setting-textarea';
+		const span = document.createElement('span');
+		span.textContent = labelText;
+		const area = document.createElement('textarea');
+		area.rows = 4;
+		area.className = 'menu-textarea';
+		row.appendChild(span);
+		row.appendChild(area);
+		this.content.appendChild(row);
+		return area;
+	}
+
+	private parseFirebaseConfig(text: string): FirebaseConfigShape | null
+	{
+		const match = text.match(/\{[\s\S]*\}/);
+		if (match === null) return null;
+
+		let source = match[0]
+			.replace(/,(\s*[}\]])/g, '$1')
+			.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
+
+		try
+		{
+			const parsed = JSON.parse(source);
+			const next: FirebaseConfigShape = Object.assign({}, firebaseConfig);
+			const keys: (keyof FirebaseConfigShape)[] = [
+				'apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId',
+			];
+			let found = 0;
+			for (const key of keys)
+			{
+				if (typeof parsed[key] === 'string' && parsed[key].length > 0)
+				{
+					(next as any)[key] = parsed[key];
+					found++;
+				}
+			}
+			return found > 0 ? next : null;
+		}
+		catch (e) { return null; }
 	}
 
 	private refreshStatus(): void

@@ -41,6 +41,8 @@ export declare class MenuManager {
     private addCheckbox;
     private addSlider;
     private addInput;
+    private addTextArea;
+    private parseFirebaseConfig;
     private refreshStatus;
     private setStatus;
 }
