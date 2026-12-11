@@ -8,6 +8,9 @@
   "hosting": {
     "public": ".",
     "ignore": [
+      ".git/*",
+      ".git/**",
+      ".git",
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
