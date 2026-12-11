@@ -56,4 +56,4 @@ https://multiplayer-626a6.web.app
    - `localhost`
 5. Add your uid to Realtime Database: `admins/<uid>/admin = true`.
 
-Until the config is filled, the web build still runs, but online buttons report offline.
+Online features require the Realtime Database rules to be published.

@@ -7,8 +7,5 @@ export interface FirebaseConfigShape {
     messagingSenderId: string;
     appId: string;
 }
-export declare const FIREBASE_CONFIG_STORAGE_KEY = "sketchbook.firebase.config";
 export declare const firebaseConfig: FirebaseConfigShape;
-export declare function saveFirebaseConfig(config: FirebaseConfigShape): void;
-export declare function clearFirebaseConfig(): void;
 export declare function firebaseConfigured(): boolean;

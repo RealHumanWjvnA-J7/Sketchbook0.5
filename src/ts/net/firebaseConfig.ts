@@ -23,34 +23,7 @@ const defaults: FirebaseConfigShape = {
 	appId: '1:341279589362:web:c8c792f5f0f263c858616b',
 };
 
-export const FIREBASE_CONFIG_STORAGE_KEY = 'sketchbook.firebase.config';
-
-function readSavedConfig(): any
-{
-	try
-	{
-		const raw = window.localStorage.getItem(FIREBASE_CONFIG_STORAGE_KEY);
-		return raw ? JSON.parse(raw) : {};
-	}
-	catch (e) { return {}; }
-}
-
-const runtime = (typeof window !== 'undefined') ? (window as any).SKETCHBOOK_FIREBASE_CONFIG : undefined;
-const saved = (typeof window !== 'undefined') ? readSavedConfig() : {};
-
-export const firebaseConfig: FirebaseConfigShape = Object.assign({}, defaults, saved, runtime || {});
-
-export function saveFirebaseConfig(config: FirebaseConfigShape): void
-{
-	try { window.localStorage.setItem(FIREBASE_CONFIG_STORAGE_KEY, JSON.stringify(config)); }
-	catch (e) { /* ignore */ }
-}
-
-export function clearFirebaseConfig(): void
-{
-	try { window.localStorage.removeItem(FIREBASE_CONFIG_STORAGE_KEY); }
-	catch (e) { /* ignore */ }
-}
+export const firebaseConfig: FirebaseConfigShape = Object.assign({}, defaults);
 
 export function firebaseConfigured(): boolean
 {
