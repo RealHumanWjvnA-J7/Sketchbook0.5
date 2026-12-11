@@ -624,6 +624,11 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			vehicleFinder.consider(vehicle, vehicle.position);
 		});
 
+		if (vehicleFinder.closestObject === undefined && this.world.networkManager !== undefined && this.world.networkManager.inMultiplayer)
+		{
+			if (this.world.networkManager.requestRemoteVehicleToEnter(this.position, wantsToDrive)) return;
+		}
+
 		if (vehicleFinder.closestObject !== undefined)
 		{
 			let vehicle = vehicleFinder.closestObject;

@@ -1,5 +1,6 @@
 import firebase from 'firebase/app';
 import 'firebase/database';
+import * as THREE from 'three';
 import { World } from '../world/World';
 import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
@@ -37,9 +38,13 @@ export declare class NetworkManager {
         [lobby: string]: number;
     }) => void>;
     onChatMessage: Array<(message: ChatMessage) => void>;
+    onChatCleared: Array<() => void>;
     onAdminData: Array<(users: AdminUserRow[]) => void>;
     onNotice: Array<(message: string) => void>;
     updateOrder: number;
+    sendMs: number;
+    recvMs: number;
+    pingMs: number;
     private app;
     private db;
     private presenceRef;
@@ -47,6 +52,8 @@ export declare class NetworkManager {
     private playerRef;
     private playersRef;
     private vehicleRef;
+    private vehicleRequestsRef;
+    private vehicleTransfersRef;
     private vehiclesRef;
     private moderationListener;
     private lobbyCounts;
@@ -55,8 +62,10 @@ export declare class NetworkManager {
     private remoteVehicles;
     private remotePlayerBodies;
     private remoteVehicleBodies;
+    private remoteVehicleMeta;
     private playerSyncTimer;
     private publishedVehicleKeys;
+    private serverTimeOffset;
     constructor(world: World);
     setUserName(name: string): Promise<void>;
     signUp(name: string, password?: string): Promise<void>;
@@ -89,6 +98,24 @@ export declare class NetworkManager {
     private syncRemoteVehicle;
     private listenRemotePlayers;
     private syncRemotePlayer;
+    private findPublishedVehicle;
+    private handleVehicleRequest;
+    findRemoteCarCandidate(position: THREE.Vector3, maxDistance?: number): {
+        ownerUid: string;
+        vehicleKey: string;
+        key: string;
+        distance: number;
+    } | null;
+    requestRemoteVehicleToEnter(position: THREE.Vector3, wantsToDrive?: boolean): boolean;
+    private receiveTransferredCar;
+    private trackSend;
+    private noteReceive;
+    getNetworkMetrics(): {
+        sendMs: number;
+        recvMs: number;
+        pingMs: number;
+        inMultiplayer: boolean;
+    };
     private installScenarioRestriction;
     sendChat(text: string, channel: ChatChannel, radius: number): void;
     listenChat(): void;

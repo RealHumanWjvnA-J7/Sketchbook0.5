@@ -6,6 +6,12 @@ export declare class FrameCounter {
     element: HTMLElement;
     domElement: HTMLElement;
     dom: HTMLElement;
+    networkMetricsProvider: () => {
+        sendMs: number;
+        recvMs: number;
+        pingMs: number;
+        inMultiplayer: boolean;
+    };
     private beginTime;
     private prevTime;
     private frames;
@@ -15,6 +21,9 @@ export declare class FrameCounter {
     private fpsEl;
     private msEl;
     private memEl;
+    private sendEl;
+    private recvEl;
+    private pingEl;
     private graphCanvas;
     private graphContext;
     private history;
@@ -27,5 +36,6 @@ export declare class FrameCounter {
     showPanel(id: number): void;
     setMode(id: number): void;
     private render;
+    private renderNetworkMetrics;
     private drawGraph;
 }

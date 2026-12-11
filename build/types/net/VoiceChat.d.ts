@@ -10,6 +10,8 @@ export declare class VoiceChat {
     running: boolean;
     micReady: boolean;
     mode: 'proximity' | 'full';
+    pushToTalk: boolean;
+    talking: boolean;
     private localStream;
     private audioContext;
     private peers;
@@ -30,6 +32,10 @@ export declare class VoiceChat {
     private offerPeer;
     private answerPeer;
     private publishPosition;
+    setPushToTalk(enabled: boolean): void;
+    startTalking(): void;
+    stopTalking(): void;
+    private applyMicState;
     private updateGains;
     private volume;
     private radius;

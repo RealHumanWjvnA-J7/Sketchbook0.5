@@ -9,6 +9,7 @@ export declare class InfoStack implements IWorldEntity {
     entranceAnimation: string;
     exitAnimation: string;
     messageDuration: number;
+    clear(): void;
     addMessage(text: string): void;
     update(timeStep: number): void;
     addToWorld(world: World): void;

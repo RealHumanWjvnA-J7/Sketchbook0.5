@@ -17,7 +17,7 @@
     "dev": "node tools/run-webpack.js webpack-dev-server --config webpack.dev.js",
     "build": "node tools/run-webpack.js webpack --config webpack.prod.js",
     "deploy:firebase": "npm run build && npx firebase-tools deploy --only hosting",
-    "deploy:all": "npm run build && npx firebase-tools deploy --only hosting,database,firestore:rules"
+    "deploy:all": "npm run build && npx firebase-tools deploy --only hosting,database,firestore:rules,functions"
   },
   "repository": {
     "type": "git",

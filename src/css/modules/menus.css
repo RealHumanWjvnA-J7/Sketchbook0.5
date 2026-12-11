@@ -290,3 +290,20 @@ body.menu-open .car-spawner-hint {
 .left-panel .ctrl-key {
 	background: rgba(0, 0, 0, var(--ui-alpha));
 }
+
+.push-to-talk {
+	width: calc(100% - 16px);
+	margin: 0 8px 8px;
+	background: transparent;
+	border: 1px solid #555;
+	color: #fff;
+	padding: 7px;
+	font-family: inherit;
+	font-size: 11px;
+	cursor: pointer;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+
+.push-to-talk:hover { border-color: #fff; }
+.push-to-talk.active { background: #fff; color: #000; }

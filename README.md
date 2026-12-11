@@ -76,7 +76,7 @@ Admin in guest mode is name-gated in the client only. It is not secure.
 
 ## Multiplayer limits
 
-Remote sync is client-side + render-local. Collision proxies and poses are synchronized, but physics is not server-authoritative.
+Remote sync is client-side + render-local. Collision proxies and poses are synchronized, but physics is not server-authoritative. See `docs/SERVER_AUTHORITATIVE_MULTIPLAYER.md`.
 
 - Scenarios restricted to:
   - Loop Ramp
@@ -85,11 +85,12 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
   - Free Roam (Aviation)
 - 3 spawned vehicles per player. `B` or **Spawn → Spawn car** still works, then stops at 3.
 - Lobbies are backed by Firebase Realtime Database presence.
-- Remote players use the real `boxman.glb` model, synced position/rotation, and current animations.
-- Vehicle pose sync; remote cars/planes/helicopters render with their real models.
+- Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state; pose rendering lerps at render time from 60 Hz packets.
+- Vehicle pose sync; remote cars/planes/helicopters render with real models + synced wheels.
+- Remote cars can be claimed/entered; owner removes shared car + transfers it + no duplicate.
 - Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**.
 - Text chat: Global + Proximity.
-- Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. Microphone permission required.
+- Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. **Push-to-talk** + in-game toggle. Microphone permission required.
 
 ## UI
 
@@ -110,7 +111,7 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 | `Space` | Jump / handbrake |
 | `F` / `G` | Enter vehicle |
 | `F` | Exit vehicle |
-| `V` | Car camera |
+| `V` | Car camera / first-person toggle |
 | `T` | Reset flipped car upright |
 | `B` | Car spawner |
 | `Shift + C` | Free camera |

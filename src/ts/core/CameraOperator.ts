@@ -31,6 +31,11 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 	public rightVelocity: number = 0;
 
 	public followMode: boolean = false;
+	public firstPersonView: boolean = false;
+	public firstPersonPosition: THREE.Vector3 = new THREE.Vector3();
+	public firstPersonYaw: number = 0;
+	public firstPersonPitch: number = 0;
+	public firstPersonLookTarget: THREE.Vector3 = new THREE.Vector3();
 
 	public characterCaller: Character;
 
@@ -79,6 +84,13 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 
 	public move(deltaX: number, deltaY: number): void
 	{
+		if (this.firstPersonView)
+		{
+			this.firstPersonYaw -= deltaX * (this.sensitivity.x / 2) * Math.PI / 180;
+			this.firstPersonPitch = Math.min(75, Math.max(-55, this.firstPersonPitch + deltaY * (this.sensitivity.y / 2)));
+			return;
+		}
+
 		this.theta -= deltaX * (this.sensitivity.x / 2);
 		this.theta %= 360;
 		this.phi += deltaY * (this.sensitivity.y / 2);
@@ -87,7 +99,14 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 
 	public update(timeScale: number): void
 	{
-		if (this.followMode === true)
+		if (this.firstPersonView === true)
+		{
+			this.camera.position.copy(this.firstPersonPosition);
+			this.camera.lookAt(this.firstPersonLookTarget);
+			this.camera.updateMatrix();
+			this.camera.updateMatrixWorld();
+		}
+		else if (this.followMode === true)
 		{
 			this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, this.target.y, Number.POSITIVE_INFINITY);
 			this.camera.lookAt(this.target);

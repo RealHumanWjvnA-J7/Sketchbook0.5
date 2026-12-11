@@ -172,13 +172,13 @@ export class World
 		this.physicsWorld = new CANNON.World();
 		this.physicsWorld.gravity.set(0, -9.81, 0);
 		this.physicsWorld.broadphase = new CANNON.SAPBroadphase(this.physicsWorld);
-		this.physicsWorld.solver.iterations = 10;
+		this.physicsWorld.solver.iterations = 20;
 		this.physicsWorld.allowSleep = true;
 
 		this.parallelPairs = [];
 		this.physicsFrameRate = 60;
 		this.physicsFrameTime = 1 / this.physicsFrameRate;
-		this.physicsMaxPrediction = this.physicsFrameRate;
+		this.physicsMaxPrediction = this.physicsFrameRate * 4;
 
 		// RenderLoop
 		this.clock = new THREE.Clock();
@@ -219,6 +219,7 @@ export class World
 		// Accounts, lobbies, chat, voice + main menu
 		this.networkManager = new NetworkManager(this);
 		this.registerUpdatable(this.networkManager);
+		this.stats.networkMetricsProvider = () => this.networkManager.getNetworkMetrics();
 		this.menuManager = new MenuManager(this, this.networkManager);
 		
 		// Load scene if path is supplied
@@ -285,7 +286,7 @@ export class World
 	public updatePhysics(timeStep: number): void
 	{
 		// Step the physics world
-		this.physicsWorld.step(this.physicsFrameTime, timeStep);
+		this.physicsWorld.step(this.physicsFrameTime, timeStep, this.physicsMaxPrediction);
 
 		this.characters.forEach((char) => {
 			if (this.isOutOfBounds(char.characterCapsule.body.position))
@@ -666,6 +667,7 @@ export class World
 			Chat_Enabled: true,
 			Chat_Proximity_Radius: 35,
 			Voice_Enabled: false,
+			Push_To_Talk: false,
 			Voice_Mode: 0,
 			Voice_Proximity_Radius: 35,
 			Voice_Volume: 0.8,
@@ -754,6 +756,7 @@ export class World
 		settingsFolder.add(this.params, 'Chat_Enabled');
 		settingsFolder.add(this.params, 'Chat_Proximity_Radius', 5, 150);
 		settingsFolder.add(this.params, 'Voice_Enabled');
+		settingsFolder.add(this.params, 'Push_To_Talk');
 		settingsFolder.add(this.params, 'Voice_Mode', 0, 1).step(1);
 		settingsFolder.add(this.params, 'Voice_Proximity_Radius', 5, 150);
 		settingsFolder.add(this.params, 'Voice_Volume', 0, 1);

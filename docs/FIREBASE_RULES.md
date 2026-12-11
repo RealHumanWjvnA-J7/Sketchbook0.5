@@ -43,3 +43,17 @@ Firestore is unused. `firestore.rules` denies everything; you can ignore Firesto
 ## Important
 
 Guest mode is simple, not hardened. A knowledgeable player with devtools can spoof a uid or username. For a public game with real moderation, add real auth later.
+
+## Daily reset at 2400 PST
+
+Optional Firebase Function `functions/index.js` runs `dailyReset` at 00:00 fixed PST (`Etc/GMT+8`, not PDT).
+
+It clears `chat`, `presence`, `lobbies`, `voice`, `moderation`, `vehicleRequests`, and `vehicleTransfers`. It does not wipe accounts, admins, or bans.
+
+This resets Firebase server **data**; it cannot restart Firebase infrastructure. If you want actual server restarts, schedule a restart on the server you run; static GitHub Pages + Firebase Hosting has no server process to restart.
+
+Deploy:
+
+```bash
+npm run deploy:all
+```

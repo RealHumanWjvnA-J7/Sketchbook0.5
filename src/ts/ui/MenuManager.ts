@@ -67,6 +67,7 @@ export class MenuManager
 		network.onAuthChanged.push(() => this.refreshStatus());
 		network.onLobbiesChanged.push(() => { if (this.screen === 'lobbies') this.showLobbies(); });
 		network.onChatMessage.push((msg) => this.appendChat(msg));
+		network.onChatCleared.push(() => this.clearChat());
 		network.onNotice.push((msg) => this.setStatus(msg));
 
 		this.applyTransparency();
@@ -273,6 +274,7 @@ export class MenuManager
 			{ key: 'Chat_Enabled', label: 'Chat' },
 			{ key: 'Chat_Proximity_Radius', label: 'Chat Proximity Radius', min: 5, max: 150, step: 1 },
 			{ key: 'Voice_Enabled', label: 'Voice Chat' },
+			{ key: 'Push_To_Talk', label: 'Push to Talk', handler: (v) => this.network.voice.setPushToTalk(v) },
 			{ key: 'Voice_Mode', label: 'Voice Mode', min: 0, max: 1, step: 1, handler: (v) => this.network.voice.setMode(v === 0 ? 'proximity' : 'full') },
 			{ key: 'Voice_Proximity_Radius', label: 'Voice Proximity Radius', min: 5, max: 150, step: 1 },
 			{ key: 'Voice_Volume', label: 'Voice Volume', min: 0, max: 1, step: 0.01 },
@@ -343,7 +345,33 @@ export class MenuManager
 		send.onclick = () => this.sendChat();
 		row.appendChild(this.chatInput);
 		row.appendChild(send);
+
+		const clear = document.createElement('button');
+		clear.textContent = 'Clear';
+		clear.onclick = () => this.clearChat();
+		row.appendChild(clear);
 		this.chat.appendChild(row);
+
+		const pushTalk = document.createElement('button');
+		pushTalk.id = 'push-to-talk';
+		pushTalk.className = 'push-to-talk';
+		pushTalk.textContent = 'Push to Talk';
+		pushTalk.title = 'Hold to talk when Push to Talk is enabled';
+		const startTalking = (event: Event) => {
+			event.preventDefault(); event.stopPropagation();
+			this.network.voice.startTalking();
+		};
+		const stopTalking = (event: Event) => {
+			event.preventDefault(); event.stopPropagation();
+			this.network.voice.stopTalking();
+		};
+		pushTalk.addEventListener('mousedown', startTalking);
+		pushTalk.addEventListener('mouseup', stopTalking);
+		pushTalk.addEventListener('mouseleave', stopTalking);
+		pushTalk.addEventListener('touchstart', startTalking);
+		pushTalk.addEventListener('touchend', stopTalking);
+		pushTalk.addEventListener('touchcancel', stopTalking);
+		this.chat.appendChild(pushTalk);
 
 		document.body.appendChild(this.chat);
 	}
@@ -353,6 +381,12 @@ export class MenuManager
 		const radius = Number(this.world.params.Chat_Proximity_Radius) || 35;
 		this.network.sendChat(this.chatInput.value, this.channel, radius);
 		this.chatInput.value = '';
+	}
+
+	private clearChat(): void
+	{
+		this.chatLog.innerHTML = '';
+		this.world.console?.clear();
 	}
 
 	private appendChat(msg: any): void

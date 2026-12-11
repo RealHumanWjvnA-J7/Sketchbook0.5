@@ -14,6 +14,17 @@ export class InfoStack implements IWorldEntity
 
 	public messageDuration: number = 3;
 
+	public clear(): void
+	{
+		for (const message of this.messages.slice()) {
+			if (message.domElement.parentNode) message.domElement.parentNode.removeChild(message.domElement);
+		}
+		this.messages = [];
+		document.querySelectorAll('#console .console-message').forEach((element) => {
+			if (element.parentNode) element.parentNode.removeChild(element);
+		});
+	}
+
 	public addMessage(text: string): void
 	{
 		let messageElement = document.createElement('div');

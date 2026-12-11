@@ -25,6 +25,11 @@ export declare class CameraOperator implements IInputReceiver, IUpdatable {
     forwardVelocity: number;
     rightVelocity: number;
     followMode: boolean;
+    firstPersonView: boolean;
+    firstPersonPosition: THREE.Vector3;
+    firstPersonYaw: number;
+    firstPersonPitch: number;
+    firstPersonLookTarget: THREE.Vector3;
     characterCaller: Character;
     constructor(world: World, camera: THREE.Camera, sensitivityX?: number, sensitivityY?: number);
     setSensitivity(sensitivityX: number, sensitivityY?: number): void;

@@ -193,9 +193,14 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 		this.firstPerson = value;
 		if (this.controllingCharacter !== undefined) this.controllingCharacter.modelContainer.visible = !value;
 
+		this.world.cameraOperator.firstPersonView = value;
 		if (value)
 		{
 			this.world.cameraOperator.setRadius(0, true);
+			this.world.cameraOperator.targetRadius = 0;
+			this.world.cameraOperator.radius = 0;
+			this.world.cameraOperator.firstPersonYaw = 0;
+			this.world.cameraOperator.firstPersonPitch = 0;
 		}
 		else
 		{
@@ -261,19 +266,23 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	{
 		if (this.firstPerson)
 		{
-			// this.world.cameraOperator.target.set(
-			//     this.position.x + this.camera.position.x,
-			//     this.position.y + this.camera.position.y,
-			//     this.position.z + this.camera.position.z
-			// );
+			let eyeLocal = new THREE.Vector3(0.25, 0.55, 0);
+			if (this.camera !== undefined && this.camera !== null) eyeLocal.copy(this.camera.position);
+			eyeLocal.y += 0.08;
 
-			let temp = new THREE.Vector3().copy(this.camera.position);
-			temp.applyQuaternion(this.quaternion);
-			this.world.cameraOperator.target.copy(temp.add(this.position));
+			const eyeWorld = eyeLocal.clone().applyQuaternion(this.quaternion).add(this.position);
+			const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.quaternion).normalize();
+			const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.quaternion).normalize();
+			const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.quaternion).normalize();
+			forward.applyAxisAngle(up, this.world.cameraOperator.firstPersonYaw);
+			forward.applyAxisAngle(right, -this.world.cameraOperator.firstPersonPitch * Math.PI / 180);
+			const lookTarget = eyeWorld.clone().add(forward);
+
+			this.world.cameraOperator.firstPersonPosition.copy(eyeWorld);
+			this.world.cameraOperator.firstPersonLookTarget.copy(lookTarget);
 		}
 		else
 		{
-			// Position camera
 			this.world.cameraOperator.target.set(
 				this.position.x,
 				this.position.y + 0.5,

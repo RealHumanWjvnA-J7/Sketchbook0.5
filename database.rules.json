@@ -69,6 +69,24 @@
       "$uid": {
         ".write": "!newData.exists() || newData.child('by').val() === 'RealHumanName'"
       }
+    },
+    "vehicleRequests": {
+      "$uid": {
+        "$request": {
+          ".write": "!data.exists() && newData.child('from').exists()"
+        },
+        ".read": true
+      },
+      ".read": true
+    },
+    "vehicleTransfers": {
+      "$uid": {
+        "$request": {
+          ".write": "!data.exists() && newData.child('originalOwner').exists()"
+        },
+        ".read": true
+      },
+      ".read": true
     }
   }
 }

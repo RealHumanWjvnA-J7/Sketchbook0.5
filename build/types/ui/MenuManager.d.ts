@@ -32,6 +32,7 @@ export declare class MenuManager {
     applyTransparency(): void;
     private buildChat;
     private sendChat;
+    private clearChat;
     private appendChat;
     private refreshAdminRows;
     private clear;

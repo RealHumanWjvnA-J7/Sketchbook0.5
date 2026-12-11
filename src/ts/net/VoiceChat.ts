@@ -22,6 +22,8 @@ export class VoiceChat
 	public running: boolean = false;
 	public micReady: boolean = false;
 	public mode: 'proximity' | 'full' = 'proximity';
+	public pushToTalk: boolean = false;
+	public talking: boolean = false;
 
 	private localStream: MediaStream = null;
 	private audioContext: AudioContext = null;
@@ -57,6 +59,8 @@ export class VoiceChat
 			this.audioContext = new AudioContext();
 			this.running = true;
 			this.micReady = true;
+			this.pushToTalk = this.network.world.params.Push_To_Talk === true;
+			this.applyMicState();
 
 			this.listenSignals();
 			this.listenMembers();
@@ -105,6 +109,7 @@ export class VoiceChat
 
 		this.running = false;
 		this.micReady = false;
+		this.talking = false;
 		this.uid = '';
 		this.lobby = '';
 		this.remotePositions = {};
@@ -242,6 +247,33 @@ export class VoiceChat
 	{
 		if (!this.running || !this.uid) return;
 		this.voiceRef(this.uid).update({ uid: this.uid, position: this.network.world.camera.position.toArray() });
+	}
+
+	public setPushToTalk(enabled: boolean): void
+	{
+		this.pushToTalk = enabled;
+		this.applyMicState();
+	}
+
+	public startTalking(): void
+	{
+		this.talking = true;
+		this.applyMicState();
+		document.getElementById('push-to-talk')?.classList.add('active');
+	}
+
+	public stopTalking(): void
+	{
+		this.talking = false;
+		this.applyMicState();
+		document.getElementById('push-to-talk')?.classList.remove('active');
+	}
+
+	private applyMicState(): void
+	{
+		if (this.localStream === null) return;
+		const micEnabled = !this.pushToTalk || this.talking;
+		this.localStream.getAudioTracks().forEach((track) => { track.enabled = micEnabled; });
 	}
 
 	private updateGains(): void

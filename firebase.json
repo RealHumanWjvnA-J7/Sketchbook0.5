@@ -18,10 +18,20 @@
       "webpack*.js",
       "tsconfig.json",
       "tslint.json",
-      "package*.json"
+      "package*.json",
+      "functions/**"
     ],
     "rewrites": [
-      { "source": "**", "destination": "/index.html" }
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "functions": {
+    "source": "functions",
+    "predeploy": [
+      "npm --prefix \"$RESOURCE_DIR\" install"
     ]
   }
 }

@@ -7,6 +7,7 @@ export class FrameCounter
 	public element: HTMLElement;
 	public domElement: HTMLElement;
 	public dom: HTMLElement;
+	public networkMetricsProvider: () => { sendMs: number; recvMs: number; pingMs: number; inMultiplayer: boolean } = null;
 
 	private beginTime: number;
 	private prevTime: number;
@@ -19,6 +20,9 @@ export class FrameCounter
 	private fpsEl: HTMLElement;
 	private msEl: HTMLElement;
 	private memEl: HTMLElement = null;
+	private sendEl: HTMLElement = null;
+	private recvEl: HTMLElement = null;
+	private pingEl: HTMLElement = null;
 	private graphCanvas: HTMLCanvasElement;
 	private graphContext: CanvasRenderingContext2D;
 	private history: number[] = [];
@@ -57,6 +61,21 @@ export class FrameCounter
 			this.memEl = memRow.value;
 			this.element.appendChild(memRow.row);
 		}
+
+		const sendRow = makeRow('Send');
+		this.sendEl = sendRow.value;
+		sendRow.row.className = 'frame-counter-row frame-counter-network';
+		this.element.appendChild(sendRow.row);
+
+		const recvRow = makeRow('Recv');
+		this.recvEl = recvRow.value;
+		recvRow.row.className = 'frame-counter-row frame-counter-network';
+		this.element.appendChild(recvRow.row);
+
+		const pingRow = makeRow('Ping');
+		this.pingEl = pingRow.value;
+		pingRow.row.className = 'frame-counter-row frame-counter-network';
+		this.element.appendChild(pingRow.row);
 
 		this.graphCanvas = document.createElement('canvas');
 		this.graphCanvas.className = 'frame-counter-graph';
@@ -121,7 +140,27 @@ export class FrameCounter
 		this.fpsEl.textContent = this.fpsValue.toFixed(0);
 		this.msEl.textContent = this.msValue.toFixed(1) + ' ms';
 		if (this.memEl !== null) this.memEl.textContent = this.memValue.toFixed(0) + ' MB';
+		this.renderNetworkMetrics();
 		this.drawGraph();
+	}
+
+	private renderNetworkMetrics(): void
+	{
+		let metrics = null;
+		try { metrics = this.networkMetricsProvider !== null ? this.networkMetricsProvider() : null; }
+		catch (e) { metrics = null; }
+
+		const active = metrics !== null && metrics !== undefined && metrics.inMultiplayer;
+		const networkRows = document.querySelectorAll('#statsBox .frame-counter-network');
+		for (let i = 0; i < networkRows.length; i++)
+		{
+			(networkRows[i] as HTMLElement).style.display = active ? 'flex' : 'none';
+		}
+		if (!active) return;
+
+		if (this.sendEl !== null) this.sendEl.textContent = formatMs(metrics.sendMs);
+		if (this.recvEl !== null) this.recvEl.textContent = formatMs(metrics.recvMs);
+		if (this.pingEl !== null) this.pingEl.textContent = formatMs(metrics.pingMs);
 	}
 
 	private drawGraph(): void
@@ -182,4 +221,12 @@ function makeRow(labelText: string): { row: HTMLElement; value: HTMLElement }
 	row.appendChild(label);
 	row.appendChild(value);
 	return { row, value };
+}
+
+
+function formatMs(value: number): string
+{
+	if (value === -1) return 'err';
+	if (value === null || value === undefined || !isFinite(value)) return '—';
+	return value.toFixed(1) + ' ms';
 }
