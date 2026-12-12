@@ -36,6 +36,7 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 	public firstPersonYaw: number = 0;
 	public firstPersonPitch: number = 0;
 	public firstPersonLookTarget: THREE.Vector3 = new THREE.Vector3();
+	public firstPersonUp: THREE.Vector3 = new THREE.Vector3(0, 1, 0);
 
 	public characterCaller: Character;
 
@@ -86,7 +87,7 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 	{
 		if (this.firstPersonView)
 		{
-			this.firstPersonYaw -= deltaX * (this.sensitivity.x / 2) * Math.PI / 180;
+			this.firstPersonYaw += deltaX * (this.sensitivity.x / 2) * Math.PI / 180;
 			this.firstPersonPitch = Math.min(75, Math.max(-55, this.firstPersonPitch - deltaY * (this.sensitivity.y / 2)));
 			return;
 		}
@@ -102,29 +103,35 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 		if (this.firstPersonView === true)
 		{
 			this.camera.position.copy(this.firstPersonPosition);
+			this.camera.up.copy(this.firstPersonUp);
 			this.camera.lookAt(this.firstPersonLookTarget);
 			this.camera.updateMatrix();
 			this.camera.updateMatrixWorld();
 		}
-		else if (this.followMode === true)
+		else
 		{
-			this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, this.target.y, Number.POSITIVE_INFINITY);
-			this.camera.lookAt(this.target);
-			let newPos = this.target.clone().add(new THREE.Vector3().subVectors(this.camera.position, this.target).normalize().multiplyScalar(this.targetRadius));
-			this.camera.position.x = newPos.x;
-			this.camera.position.y = newPos.y;
-			this.camera.position.z = newPos.z;
-		}
-		else 
-		{
-			this.radius = THREE.MathUtils.lerp(this.radius, this.targetRadius, 0.1);
-	
-			this.camera.position.x = this.target.x + this.radius * Math.sin(this.theta * Math.PI / 180) * Math.cos(this.phi * Math.PI / 180);
-			this.camera.position.y = this.target.y + this.radius * Math.sin(this.phi * Math.PI / 180);
-			this.camera.position.z = this.target.z + this.radius * Math.cos(this.theta * Math.PI / 180) * Math.cos(this.phi * Math.PI / 180);
-			this.camera.lookAt(this.target);
-			this.camera.updateMatrix();
-			this.camera.updateMatrixWorld();
+			this.camera.up.set(0, 1, 0);
+
+			if (this.followMode === true)
+			{
+				this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, this.target.y, Number.POSITIVE_INFINITY);
+				this.camera.lookAt(this.target);
+				let newPos = this.target.clone().add(new THREE.Vector3().subVectors(this.camera.position, this.target).normalize().multiplyScalar(this.targetRadius));
+				this.camera.position.x = newPos.x;
+				this.camera.position.y = newPos.y;
+				this.camera.position.z = newPos.z;
+			}
+			else
+			{
+				this.radius = THREE.MathUtils.lerp(this.radius, this.targetRadius, 0.1);
+
+				this.camera.position.x = this.target.x + this.radius * Math.sin(this.theta * Math.PI / 180) * Math.cos(this.phi * Math.PI / 180);
+				this.camera.position.y = this.target.y + this.radius * Math.sin(this.phi * Math.PI / 180);
+				this.camera.position.z = this.target.z + this.radius * Math.cos(this.theta * Math.PI / 180) * Math.cos(this.phi * Math.PI / 180);
+				this.camera.lookAt(this.target);
+				this.camera.updateMatrix();
+				this.camera.updateMatrixWorld();
+			}
 		}
 	}
 

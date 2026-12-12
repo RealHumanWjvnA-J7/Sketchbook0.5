@@ -53,6 +53,8 @@ Player ↔ vehicle collision is on by default. Turn it off in **Settings → Pla
 
 Cars use a 14-vertex convex hull plus rounded corner spheres instead of the flat chassis boxes. Trucks use the supplied per-bed, per-cab, per-wall, per-front, per-tailgate boxes plus rounded sphere collision. Vans, coupes, hatchbacks, and off-road vehicles use the collision supplied in their GLB. Helicopters and airplanes keep their original collision shapes.
 
+The coupe is the fastest car-based vehicle: 40% more engine force and 30% higher top speed than a normal car.
+
 ## Firebase
 
 Project: `multiplayer-626a6`

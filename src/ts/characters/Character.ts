@@ -771,6 +771,9 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	{
 		if (this.controlledObject?.controllingCharacter === this)
 		{
+			const vehicle = this.controlledObject instanceof Vehicle ? this.controlledObject : null;
+			if (vehicle !== null && vehicle.isFirstPerson) vehicle.setFirstPersonView(false);
+
 			this.controlledObject.allowSleep(true);
 			this.controlledObject.controllingCharacter = undefined;
 			this.controlledObject.resetControls();

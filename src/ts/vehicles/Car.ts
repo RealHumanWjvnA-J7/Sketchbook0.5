@@ -38,6 +38,8 @@ export class Car extends Vehicle implements IControllable
 {
 	public entityType: EntityType = EntityType.Car;
 	public drive: string = 'awd';
+	public engineForce: number = 500;
+	public maxSpeedScale: number = 1;
 	get speed(): number {
 		return this._speed;
 	}
@@ -112,16 +114,17 @@ export class Car extends Vehicle implements IControllable
 		}
 
 		// Engine
-		const engineForce = 500;
+		const engineForce = this.engineForce;
 		const maxGears = 5;
+		const speedScale = this.maxSpeedScale;
 		const gearsMaxSpeeds = {
-			'R': -4,
+			'R': -4 * speedScale,
 			'0': 0,
-			'1': 5,
-			'2': 9,
-			'3': 13,
-			'4': 17,
-			'5': 22,
+			'1': 5 * speedScale,
+			'2': 9 * speedScale,
+			'3': 13 * speedScale,
+			'4': 17 * speedScale,
+			'5': 22 * speedScale,
 		};
 
 		if (this.shiftTimer > 0)

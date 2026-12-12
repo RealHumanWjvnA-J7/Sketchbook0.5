@@ -7,5 +7,7 @@ export class Coupe extends Car
 	{
 		super(gltf, { carHull: false });
 		this.userData.vehicleModel = 'coupe';
+		this.engineForce = 700;
+		this.maxSpeedScale = 1.3;
 	}
 }

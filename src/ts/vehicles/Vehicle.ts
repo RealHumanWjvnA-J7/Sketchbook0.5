@@ -35,6 +35,11 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	private firstPerson: boolean = false;
 	private detailedCarHull: boolean = false;
 
+	public get isFirstPerson(): boolean
+	{
+		return this.firstPerson;
+	}
+
 	constructor(gltf: any, handlingSetup?: any)
 	{
 		super();
@@ -170,6 +175,7 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 		if (code === 'KeyC' && pressed === true && event.shiftKey === true)
 		{
 			this.resetControls();
+			this.setFirstPersonView(false);
 			this.world.cameraOperator.characterCaller = this.controllingCharacter;
 			this.world.inputManager.setInputReceiver(this.world.cameraOperator);
 		}
@@ -208,6 +214,7 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 		}
 		else
 		{
+			this.world.cameraOperator.firstPersonUp.set(0, 1, 0);
 			this.world.cameraOperator.setRadius(3, true);
 		}
 	}
@@ -275,15 +282,17 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 			eyeLocal.y += 0.08;
 
 			const eyeWorld = eyeLocal.clone().applyQuaternion(this.quaternion).add(this.position);
-			const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.quaternion).normalize();
-			const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.quaternion).normalize();
 			const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.quaternion).normalize();
+			const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.quaternion).normalize();
 			forward.applyAxisAngle(up, this.world.cameraOperator.firstPersonYaw);
+			// Recompute right after yaw so pitch stays level with the turned view.
+			const right = new THREE.Vector3().crossVectors(up, forward).normalize();
 			forward.applyAxisAngle(right, -this.world.cameraOperator.firstPersonPitch * Math.PI / 180);
 			const lookTarget = eyeWorld.clone().add(forward);
 
 			this.world.cameraOperator.firstPersonPosition.copy(eyeWorld);
 			this.world.cameraOperator.firstPersonLookTarget.copy(lookTarget);
+			this.world.cameraOperator.firstPersonUp.copy(up);
 		}
 		else
 		{

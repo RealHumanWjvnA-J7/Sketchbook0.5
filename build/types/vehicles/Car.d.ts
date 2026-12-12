@@ -5,6 +5,8 @@ import { EntityType } from '../enums/EntityType';
 export declare class Car extends Vehicle implements IControllable {
     entityType: EntityType;
     drive: string;
+    engineForce: number;
+    maxSpeedScale: number;
     get speed(): number;
     private _speed;
     private steeringWheel;

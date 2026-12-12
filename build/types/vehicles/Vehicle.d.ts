@@ -27,6 +27,7 @@ export declare abstract class Vehicle extends THREE.Object3D implements IWorldEn
     private modelContainer;
     private firstPerson;
     private detailedCarHull;
+    get isFirstPerson(): boolean;
     constructor(gltf: any, handlingSetup?: any);
     noDirectionPressed(): boolean;
     update(timeStep: number): void;
