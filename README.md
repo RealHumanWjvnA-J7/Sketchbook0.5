@@ -47,6 +47,20 @@ Starts when the world finishes loading.
 
 `H` hides menus + controls. `Shift + H` opens the main menu again. Frames/HUD stay visible.
 
+## Scenarios
+
+Singleplayer scenarios from `world.glb`:
+
+- Oval race
+- Tunnel race
+- Figure 8 race
+- Loop Ramp
+- Mega Ramp
+- Free Roam (default)
+- Free Roam (aviation)
+- **Harbor island** — island free roam with ring road, jumps, half-pipe, lookout, lighthouse, pier, and bridge
+- **Island race** — race around the Harbor island ring road
+
 ## Collision
 
 Player ↔ vehicle collision is on by default. Turn it off in **Settings → Player / Vehicle Collisions** (also in the main Settings menu). World/ramp collision stays on either way.
