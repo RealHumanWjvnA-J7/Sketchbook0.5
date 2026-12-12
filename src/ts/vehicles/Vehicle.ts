@@ -69,12 +69,16 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 			indexForwardAxis: 2
 		});
 
+		const defaultWheelRadius = handlingSetup.radius;
 		this.wheels.forEach((wheel) =>
 		{
 			handlingSetup.chassisConnectionPointLocal.set(wheel.position.x, wheel.position.y + 0.2, wheel.position.z);
+			if (isFinite(wheel.radius) && wheel.radius > 0) handlingSetup.radius = wheel.radius;
+			else if (defaultWheelRadius !== undefined) handlingSetup.radius = defaultWheelRadius;
 			const index = this.rayCastVehicle.addWheel(handlingSetup);
 			wheel.rayCastWheelInfoIndex = index;
 		});
+		if (defaultWheelRadius !== undefined) handlingSetup.radius = defaultWheelRadius;
 
 		this.help = new THREE.AxesHelper(2);
 	}

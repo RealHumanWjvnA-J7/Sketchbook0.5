@@ -6,6 +6,7 @@ export class Wheel
 	public position: THREE.Vector3;
 	public steering: boolean = false;
 	public drive: string; // Drive type "fwd" or "rwd"
+	public radius: number = NaN;
 	public rayCastWheelInfoIndex: number; // Linked to a raycast vehicle WheelInfo structure
 
 	constructor(wheelObject: THREE.Object3D)
@@ -25,6 +26,9 @@ export class Wheel
 			{
 				this.drive = wheelObject.userData.drive;
 			}
+
+			const modelRadius = Number(wheelObject.userData.radius);
+			if (isFinite(modelRadius) && modelRadius > 0) this.radius = modelRadius;
 		}
 	}
 }

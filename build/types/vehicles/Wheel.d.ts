@@ -3,6 +3,7 @@ export declare class Wheel {
     position: THREE.Vector3;
     steering: boolean;
     drive: string;
+    radius: number;
     rayCastWheelInfoIndex: number;
     constructor(wheelObject: THREE.Object3D);
 }
