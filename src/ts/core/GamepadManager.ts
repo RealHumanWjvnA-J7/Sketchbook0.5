@@ -33,6 +33,36 @@ const AXIS_RIGHT_X = 2;
 const AXIS_RIGHT_Y = 3;
 
 const XBOX_ID = /xbox|x-box|xinput|microsoft|xbox 360|xbox one|xbox series|series [xs]|x\/s/i;
+const GAMESIR_K1_FLUX_ID = /GameSir-K1 FLUX/i;
+
+function isGameSirK1Flux(pad: Gamepad): boolean
+{
+	return pad.mapping !== 'standard' && GAMESIR_K1_FLUX_ID.test(pad.id || '');
+}
+
+/** Normalize this GameSir pad's shifted bumper/trigger layout to standard XInput. */
+function normalizedButtons(pad: Gamepad): boolean[]
+{
+	const source: boolean[] = []; const output: boolean[] = [];
+	const count = Math.max(16, (pad.buttons || []).length);
+	for (let i = 0; i < count; i++) source[i] = sourceButton(pad, i);
+	for (let i = 0; i < count; i++) output[i] = source[i];
+	if (!isGameSirK1Flux(pad)) return output;
+
+	output[4] = source[4] || source[6];	// LB actual 6; preserve source 4
+	output[5] = source[5] || source[7];	// RB actual 7; preserve source 5
+	output[6] = source[8];	// LT actual 8
+	output[7] = source[9];	// RT actual 9; critical: not Menu
+	output[8] = false;	// actual 8 is LT, not View
+	output[9] = false;	// actual 9 is RT, not Menu; actual RT was moved to 7
+	return output;
+}
+
+function sourceButton(pad: Gamepad, index: number): boolean
+{
+	const button = pad.buttons?.[index]; if (button === undefined || button === null) return false;
+	return button.pressed === true || (Number(button.value) || 0) > .5;
+}
 
 /** Xbox Series X/S, Xbox One, Xbox 360 + standard XInput controller support. */
 export class GamepadManager
@@ -103,9 +133,7 @@ export class GamepadManager
 			this.announce((found.xbox ? 'Xbox' : 'Game') + ' controller ready.');
 		}
 
-		const buttons: boolean[] = [];
-		const buttonCount = Math.max(16, (pad.buttons || []).length);
-		for (let i = 0; i < buttonCount; i++) buttons[i] = this.isButtonPressed(pad, i);
+		const buttons: boolean[] = normalizedButtons(pad);
 		const axes = ((pad.axes || []).slice());
 		const currentAxes: number[] = [];
 		for (let i = 0; i < Math.max(4, axes.length); i++) currentAxes[i] = this.axis(pad, i);
@@ -156,12 +184,7 @@ export class GamepadManager
 		this.previousAxes = currentAxes;
 	}
 
-	public isButtonPressed(gamepad: Gamepad, index: number): boolean
-	{
-		const button = gamepad.buttons?.[index];
-		if (button === undefined || button === null) return false;
-		return button.pressed === true || (Number(button.value) || 0) > .5;
-	}
+	public isButtonPressed(gamepad: Gamepad, index: number): boolean { return sourceButton(gamepad, index); }
 
 	public isXboxGamepad(gamepad: Gamepad): boolean
 	{
@@ -496,8 +519,13 @@ export class GamepadManager
 
 	private trigger(pad: Gamepad, buttonIndex: number, fallbackAxis: number): number
 	{
-		const button = pad.buttons?.[buttonIndex];
-		let value = Number(button?.value) || (button?.pressed === true ? 1 : 0);
+		const button = pad.buttons?.[buttonIndex]; let value = Number(button?.value) || (button?.pressed === true ? 1 : 0);
+		if (isGameSirK1Flux(pad) && (buttonIndex === BUTTON_LT || buttonIndex === BUTTON_RT))
+		{
+			const actualIndex = buttonIndex === BUTTON_LT ? 8 : 9;
+			const actualButton = pad.buttons?.[actualIndex]; const actualValue = Number(actualButton?.value) || (actualButton?.pressed === true ? 1 : 0);
+			return Math.max(0, Math.min(1, actualValue));
+		}
 		if (value <= 0 && pad.mapping !== 'standard')
 		{
 			const axisValue = Number((pad.axes || [])[fallbackAxis]);
