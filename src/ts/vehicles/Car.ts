@@ -72,7 +72,7 @@ export class Car extends Vehicle implements IControllable
 			'brake': new KeyBinding('Space'),
 			'left': new KeyBinding('KeyA'),
 			'right': new KeyBinding('KeyD'),
-			'resetFlip': new KeyBinding('KeyT'),
+			'resetFlip': new KeyBinding('KeyR'),
 			'exitVehicle': new KeyBinding('KeyF'),
 			'seat_switch': new KeyBinding('KeyX'),
 			'view': new KeyBinding('KeyV'),
@@ -158,7 +158,7 @@ export class Car extends Vehicle implements IControllable
 		this.setSteeringValue(this.steeringSimulator.position);
 		if (this.steeringWheel !== undefined) this.steeringWheel.rotation.z = -this.steeringSimulator.position * 2;
 
-		// No automatic flip recovery — players can reset with T (resetFlip).
+		// No automatic flip recovery — players can reset with R (resetFlip).
 
 		// Getting out
 		if (this.characterWantsToExit && this.controllingCharacter !== undefined && this.controllingCharacter.charState.canLeaveVehicles)
@@ -354,7 +354,7 @@ export class Car extends Vehicle implements IControllable
 				desc: 'View select'
 			},
 			{
-				keys: ['T'],
+				keys: ['R'],
 				desc: 'Reset flip'
 			},
 			{

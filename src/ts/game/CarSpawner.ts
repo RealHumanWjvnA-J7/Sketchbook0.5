@@ -6,11 +6,32 @@ import { World } from '../world/World';
 import { Car } from '../vehicles/Car';
 import { Truck } from '../vehicles/Truck';
 import { Van } from '../vehicles/Van';
+import { Coupe } from '../vehicles/Coupe';
+import { Hatchback } from '../vehicles/Hatchback';
+import { Offroad } from '../vehicles/Offroad';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import * as Utils from '../core/FunctionLibrary';
 import { IUpdatable } from '../interfaces/IUpdatable';
 
-export type SpawnVehicleType = 'car' | 'truck' | 'van';
+export type SpawnVehicleType = 'car' | 'truck' | 'van' | 'coupe' | 'hatchback' | 'offroad';
+
+function vehicleLabel(type: SpawnVehicleType): string
+{
+	return type.charAt(0).toUpperCase() + type.slice(1);
+}
+
+function createVehicle(type: SpawnVehicleType, gltf: any): Car
+{
+	switch (type)
+	{
+		case 'truck': return new Truck(gltf);
+		case 'van': return new Van(gltf);
+		case 'coupe': return new Coupe(gltf);
+		case 'hatchback': return new Hatchback(gltf);
+		case 'offroad': return new Offroad(gltf);
+		default: return new Car(gltf);
+	}
+}
 
 /**
  * Car + truck + van spawner.
@@ -113,25 +134,22 @@ export class CarSpawner implements IUpdatable
 		this.active = true;
 		this.outline.visible = true;
 
-		// Keep the existing car silhouette; show larger vehicle footprints.
-		if (vehicleType === 'truck')
-		{
-			this.outline.scale.set(1.32 / 1.9, 1.1 / 1.2, 3.42 / 4.3);
-		}
-		else if (vehicleType === 'van')
-		{
-			this.outline.scale.set(1.32 / 1.9, 1.23 / 1.2, 3.12 / 4.3);
-		}
-		else
-		{
-			this.outline.scale.set(1, 1, 1);
-		}
+		// Keep the existing car silhouette; show each vehicle's footprint.
+		const footprints: { [key: string]: [number, number, number] } = {
+			truck: [1.32, 1.1, 3.42],
+			van: [1.32, 1.23, 3.12],
+			coupe: [1.28, 0.98, 2.97],
+			hatchback: [1.24, 1.08, 2.68],
+			offroad: [1.42, 0.98, 2.76]
+		};
+		const footprint = footprints[vehicleType];
+		if (footprint !== undefined) this.outline.scale.set(footprint[0] / 1.9, footprint[1] / 1.2, footprint[2] / 4.3);
+		else this.outline.scale.set(1, 1, 1);
 
 		if (this.hintElement !== null)
 		{
 			this.hintElement.style.display = 'block';
-			const vehicleName = vehicleType === 'car' ? 'Car' : vehicleType === 'truck' ? 'Truck' : 'Van';
-			this.hintElement.textContent = vehicleName + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
+			this.hintElement.textContent = vehicleLabel(vehicleType) + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
 		}
 
 		// Unlock the mouse
@@ -209,7 +227,7 @@ export class CarSpawner implements IUpdatable
 
 		this.loader.load('build/assets/' + vehicleType + '.glb', (gltf: any) =>
 		{
-			const vehicle = vehicleType === 'truck' ? new Truck(gltf) : vehicleType === 'van' ? new Van(gltf) : new Car(gltf);
+			const vehicle = createVehicle(vehicleType, gltf);
 			vehicle.spawnPoint = spawnPoint;
 			vehicle.userData.spawnedBy = spawnedBy;
 
@@ -232,8 +250,7 @@ export class CarSpawner implements IUpdatable
 			vehicle.collision.wakeUp();
 			this.world.add(vehicle);
 
-			const vehicleName = vehicleType === 'car' ? 'Car' : vehicleType === 'truck' ? 'Truck' : 'Van';
-			this.world.console?.addMessage(vehicleName + ' spawned. Press F near a vehicle to enter · T resets flip.');
+			this.world.console?.addMessage(vehicleLabel(vehicleType) + ' spawned. Press F near a vehicle to enter · R resets flip.');
 		}, undefined, (error) =>
 		{
 			console.error('CarSpawner: failed to load vehicle model', error);

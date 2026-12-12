@@ -51,7 +51,7 @@ Starts when the world finishes loading.
 
 Player ↔ vehicle collision is on by default. Turn it off in **Settings → Player / Vehicle Collisions** (also in the main Settings menu). World/ramp collision stays on either way.
 
-Cars use a 14-vertex convex hull plus rounded corner spheres instead of the flat chassis boxes. Trucks use the supplied per-bed, per-cab, per-wall, per-front, per-tailgate boxes plus rounded sphere collision. Vans use `van.glb`’s two chassis boxes + rounded sphere collision. Helicopters and airplanes keep their original collision shapes.
+Cars use a 14-vertex convex hull plus rounded corner spheres instead of the flat chassis boxes. Trucks use the supplied per-bed, per-cab, per-wall, per-front, per-tailgate boxes plus rounded sphere collision. Vans, coupes, hatchbacks, and off-road vehicles use the collision supplied in their GLB. Helicopters and airplanes keep their original collision shapes.
 
 ## Firebase
 
@@ -85,11 +85,11 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
   - Mega Ramp
   - Free Roam (Default)
   - Free Roam (Aviation)
-- 3 spawned vehicles per player. `B`, **Spawn → Spawn car**, **Spawn → Spawn truck**, or **Spawn → Spawn van** works, then stops at 3.
+- 3 spawned vehicles per player. `B`, **Spawn → Spawn car**, **Spawn truck**, **Spawn van**, **Spawn coupe**, **Spawn hatchback**, or **Spawn offroad** works, then stops at 3.
 - Lobbies are backed by Firebase Realtime Database presence.
 - Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state; pose rendering lerps at render time from 60 Hz packets.
-- Vehicle pose sync; remote cars, trucks, vans, planes, helicopters render with real models + synced wheels.
-- Remote cars + trucks + vans can be claimed/entered; owner removes shared vehicle + transfers it + no duplicate.
+- Vehicle pose sync; remote cars, trucks, vans, coupes, hatchbacks, off-road vehicles, planes, helicopters render with real models + synced wheels.
+- All car-based vehicles can be claimed/entered; owner removes shared vehicle + transfers it + no duplicate.
 - Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**.
 - Text chat: Global + Proximity.
 - Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. **Push-to-talk** + in-game toggle. Microphone permission required.
@@ -114,11 +114,12 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 | `F` / `G` | Enter vehicle |
 | `F` | Exit vehicle |
 | `V` | Car camera / first-person toggle |
-| `T` | Reset flipped car upright |
-| `B` | Car + truck + van spawner |
+| `R` | Reset flipped vehicle upright |
+| `T` | Show / hide chat |
+| `B` | Car / truck / van / coupe / hatchback / off-road spawner |
 | `Shift + C` | Free camera |
 | `Shift + R` | Restart scenario / race |
-| `H` | Hide menus + controls |
+| `H` | Hide menus |
 | `Shift + H` | Main menu |
 
 No scroll-to-change-time. Time Scale is in Settings.

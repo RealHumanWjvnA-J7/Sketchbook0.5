@@ -92,6 +92,7 @@ export declare class World {
     launchScenario(scenarioID: string, loadingManager?: LoadingManager): void;
     restartScenario(): void;
     clearEntities(): void;
+    setDebugPhysics(enabled: boolean): void;
     applyPlayerVehicleCollisions(enabled?: boolean): void;
     toggleMenu(): void;
     setMenuVisible(visible: boolean): void;

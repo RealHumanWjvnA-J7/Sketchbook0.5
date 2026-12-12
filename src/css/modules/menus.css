@@ -95,6 +95,21 @@ body.menu-open .car-spawner-hint {
 	background: #ccc;
 }
 
+.menu-section {
+	margin: 18px 0 8px;
+	padding-bottom: 5px;
+	border-bottom: 1px solid #555;
+	color: #bbb;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 11px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+.menu-section:first-child {
+	margin-top: 0;
+}
+
 .menu-note {
 	font-size: 12px;
 	color: #999;
@@ -286,8 +301,7 @@ body.menu-open .car-spawner-hint {
 	background: rgba(0, 0, 0, var(--race-alpha));
 }
 
-.console-message,
-.left-panel .ctrl-key {
+.console-message {
 	background: rgba(0, 0, 0, var(--ui-alpha));
 }
 
@@ -309,6 +323,6 @@ body.menu-open .car-spawner-hint {
 .push-to-talk.active { background: #fff; color: #000; }
 
 body.chat-disabled #chat-panel,
-body.menu-hidden #chat-panel {
+body.chat-hidden #chat-panel {
 	display: none !important;
 }

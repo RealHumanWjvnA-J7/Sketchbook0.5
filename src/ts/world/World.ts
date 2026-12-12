@@ -113,7 +113,7 @@ export class World
 
 		this.generateHTML();
 
-		// H hides / shows the menus (keep canvas + HUD)
+		// H hides / shows the menus; T toggles chat (keep canvas + HUD)
 		document.addEventListener('keydown', (event: KeyboardEvent) =>
 		{
 			if (this.inputManager !== undefined && this.inputManager.isUiInputBlocked(event)) return;
@@ -123,6 +123,11 @@ export class World
 				event.preventDefault();
 				if (event.shiftKey && this.menuManager !== undefined) this.menuManager.showMenu();
 				else this.toggleMenu();
+			}
+			else if (event.code === 'KeyT' && !event.repeat)
+			{
+				event.preventDefault();
+				this.menuManager?.toggleChat();
 			}
 		});
 
@@ -559,6 +564,32 @@ export class World
 	}
 
 
+	public setDebugPhysics(enabled: boolean): void
+	{
+		this.params.Debug_Physics = enabled;
+
+		if (enabled)
+		{
+			if (this.cannonDebugRenderer === undefined || this.cannonDebugRenderer === null)
+			{
+				this.cannonDebugRenderer = new CannonDebugRenderer(this.graphicsWorld, this.physicsWorld);
+			}
+		}
+		else
+		{
+			if (this.cannonDebugRenderer !== undefined && this.cannonDebugRenderer !== null)
+			{
+				this.cannonDebugRenderer.clearMeshes();
+				this.cannonDebugRenderer = undefined;
+			}
+		}
+
+		this.characters.forEach((char) =>
+		{
+			char.raycastBox.visible = enabled;
+		});
+	}
+
 	public applyPlayerVehicleCollisions(enabled?: boolean): void
 	{
 		if (enabled !== undefined) this.params.Player_Vehicle_Collisions = enabled;
@@ -577,39 +608,21 @@ export class World
 	{
 		this.menuVisible = visible;
 
-		// H hides menus + controls only; frames / HUD remain visible.
+		// H hides menus only; frames / HUD / chat remain visible.
 		const leftPanel = document.querySelector('.left-panel') as HTMLElement;
 		if (leftPanel !== null) leftPanel.style.display = visible ? 'flex' : 'none';
 
 		const gui = document.getElementById('dat-gui-container');
 		if (gui !== null) gui.style.display = visible ? 'flex' : 'none';
 
-		const controls = document.getElementById('controls');
-		if (controls !== null) controls.style.display = visible ? 'flex' : 'none';
-
 		const consoleEl = document.getElementById('console');
 		if (consoleEl !== null) consoleEl.style.display = visible ? 'flex' : 'none';
-
-		document.body.classList.toggle('menu-hidden', !visible);
 	}
 
 	public updateControls(controls: any): void
 	{
-		let html = '';
-		html += '<h2 class="controls-title">Controls:</h2>';
-
-		controls.forEach((row) =>
-		{
-			html += '<div class="ctrl-row">';
-			row.keys.forEach((key) => {
-				if (key === '+' || key === 'and' || key === 'or' || key === '&') html += '&nbsp;' + key + '&nbsp;';
-				else html += '<span class="ctrl-key">' + key + '</span>';
-			});
-
-			html += '<span class="ctrl-desc">' + row.desc + '</span></div>';
-		});
-
-		document.getElementById('controls').innerHTML = html;
+		// Controls UI removed. Keep the API so vehicles/characters can still call it.
+		void controls;
 	}
 
 	private generateHTML(): void
@@ -632,7 +645,6 @@ export class World
 		$(`	<div id="ui-container" style="display: none;">
 				<div class="left-panel">
 					<div id="console" class="panel-segment console-stack flex-bottom"></div>
-					<div id="controls" class="panel-segment flex-bottom"></div>
 				</div>
 			</div>
 		`).appendTo('body');
@@ -690,11 +702,17 @@ export class World
 		const spawnActions = {
 			'Spawn car': () => { scope.carSpawner?.start('car'); },
 			'Spawn truck': () => { scope.carSpawner?.start('truck'); },
-			'Spawn van': () => { scope.carSpawner?.start('van'); }
+			'Spawn van': () => { scope.carSpawner?.start('van'); },
+			'Spawn coupe': () => { scope.carSpawner?.start('coupe'); },
+			'Spawn hatchback': () => { scope.carSpawner?.start('hatchback'); },
+			'Spawn offroad': () => { scope.carSpawner?.start('offroad'); }
 		};
 		spawnFolder.add(spawnActions, 'Spawn car');
 		spawnFolder.add(spawnActions, 'Spawn truck');
 		spawnFolder.add(spawnActions, 'Spawn van');
+		spawnFolder.add(spawnActions, 'Spawn coupe');
+		spawnFolder.add(spawnActions, 'Spawn hatchback');
+		spawnFolder.add(spawnActions, 'Spawn offroad');
 		spawnFolder.open();
 
 		// World
@@ -721,75 +739,47 @@ export class World
 			.onChange((value) => { scope.applyPlayerVehicleCollisions(value); });
 		worldFolder.add(this.params, 'Object_Render_Distance', 50, 1000);
 
-		// Input
-		let settingsFolder = gui.addFolder('Settings');
-		settingsFolder.add(this.params, 'FXAA');
-		settingsFolder.add(this.params, 'VSync');
-		settingsFolder.add(this.params, 'Bloom');
-		settingsFolder.add(this.params, 'Bloom_Strength', 0, 0.45).step(0.01);
-		settingsFolder.add(this.params, 'Shadows')
-			.onChange((enabled) =>
-			{
-				scope.setShadowsEnabled(enabled);
-			});
-		settingsFolder.add(this.params, 'Pointer_Lock')
-			.onChange((enabled) =>
-			{
-				scope.inputManager.setPointerLock(enabled);
-			});
-		settingsFolder.add(this.params, 'Mouse_Sensitivity', 0, 1)
-			.onChange((value) =>
-			{
-				scope.cameraOperator.setSensitivity(value, value * 0.8);
-			});
-		settingsFolder.add(this.params, 'Debug_Physics')
-			.onChange((enabled) =>
-			{
-				if (enabled)
-				{
-					this.cannonDebugRenderer = new CannonDebugRenderer( this.graphicsWorld, this.physicsWorld );
-				}
-				else
-				{
-					this.cannonDebugRenderer.clearMeshes();
-					this.cannonDebugRenderer = undefined;
-				}
+		// Settings — grouped by purpose
+		const settingsFolder = gui.addFolder('Settings');
 
-				scope.characters.forEach((char) =>
-				{
-					char.raycastBox.visible = enabled;
-				});
-			});
-		settingsFolder.add(this.params, 'UI_Transparency', 0, 75);
-		settingsFolder.add(this.params, 'Chat_Enabled');
-		settingsFolder.add(this.params, 'Chat_Proximity_Radius', 5, 150);
-		settingsFolder.add(this.params, 'Voice_Enabled');
-		settingsFolder.add(this.params, 'Push_To_Talk');
-		settingsFolder.add(this.params, 'Voice_Mode', 0, 1).step(1);
-		settingsFolder.add(this.params, 'Voice_Proximity_Radius', 5, 150);
-		settingsFolder.add(this.params, 'Voice_Volume', 0, 1);
-		settingsFolder.add(this.params, 'Debug_FPS')
-			.onChange((enabled) =>
-			{
-				UIManager.setFPSVisible(enabled);
-			});
+		const displayFolder = settingsFolder.addFolder('Display');
+		displayFolder.add(this.params, 'UI_Transparency', 0, 75);
+		displayFolder.add(this.params, 'FXAA');
+		displayFolder.add(this.params, 'VSync');
+		displayFolder.add(this.params, 'Bloom');
+		displayFolder.add(this.params, 'Bloom_Strength', 0, 0.45).step(0.01);
+		displayFolder.add(this.params, 'Shadows').onChange((enabled) => { scope.setShadowsEnabled(enabled); });
+		displayFolder.add(this.params, 'Day_Night_Cycle');
+		const shadowFolder = displayFolder.addFolder('Shadows');
+		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 4096).onChange((value) => { scope.setShadowMapSize(value); });
+		shadowFolder.add(this.params, 'Shadow_Bias', -0.001, 0.001).step(0.00001).onChange((value) => { scope.setShadowBias(value); });
+		shadowFolder.add(this.params, 'Shadow_Normal_Bias', 0, 0.1).step(0.001).onChange((value) => { scope.setShadowNormalBias(value); });
+		shadowFolder.add(this.params, 'Shadow_Radius', 0, 8).onChange((value) => { scope.setShadowRadius(value); });
+		shadowFolder.add(this.params, 'Shadow_Distance', 50, 600).onChange((value) => { scope.setShadowDistance(value); });
+		shadowFolder.add(this.params, 'Shadow_Light_Intensity', 0, 5).onChange((value) => { scope.setShadowLightIntensity(value); });
 
-		// Shadow details (under Settings)
-		let shadowFolder = settingsFolder.addFolder('Shadows');
-		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 4096)
-			.onChange((value) => { scope.setShadowMapSize(value); });
-		shadowFolder.add(this.params, 'Shadow_Bias', -0.001, 0.001).step(0.00001)
-			.onChange((value) => { scope.setShadowBias(value); });
-		shadowFolder.add(this.params, 'Shadow_Normal_Bias', 0, 0.1).step(0.001)
-			.onChange((value) => { scope.setShadowNormalBias(value); });
-		shadowFolder.add(this.params, 'Shadow_Radius', 0, 8)
-			.onChange((value) => { scope.setShadowRadius(value); });
-		shadowFolder.add(this.params, 'Shadow_Distance', 50, 600)
-			.onChange((value) => { scope.setShadowDistance(value); });
-		shadowFolder.add(this.params, 'Shadow_Light_Intensity', 0, 5)
-			.onChange((value) => { scope.setShadowLightIntensity(value); });
+		const controlsFolder = settingsFolder.addFolder('Controls');
+		controlsFolder.add(this.params, 'Pointer_Lock').onChange((enabled) => { scope.inputManager.setPointerLock(enabled); });
+		controlsFolder.add(this.params, 'Mouse_Sensitivity', 0, 1)
+			.onChange((value) => { scope.cameraOperator.setSensitivity(value, value * 0.8); });
+
+		const chatFolder = settingsFolder.addFolder('Chat');
+		chatFolder.add(this.params, 'Chat_Enabled');
+		chatFolder.add(this.params, 'Chat_Proximity_Radius', 5, 150);
+
+		const voiceFolder = settingsFolder.addFolder('Voice');
+		voiceFolder.add(this.params, 'Voice_Enabled');
+		voiceFolder.add(this.params, 'Push_To_Talk');
+		voiceFolder.add(this.params, 'Voice_Mode', 0, 1).step(1);
+		voiceFolder.add(this.params, 'Voice_Proximity_Radius', 5, 150);
+		voiceFolder.add(this.params, 'Voice_Volume', 0, 1);
+
+		const debugFolder = settingsFolder.addFolder('Debug');
+		debugFolder.add(this.params, 'Debug_Physics').onChange((enabled) => { scope.setDebugPhysics(enabled); });
+		debugFolder.add(this.params, 'Debug_FPS').onChange((enabled) => { UIManager.setFPSVisible(enabled); });
+
 		settingsFolder.open();
-		shadowFolder.open();
+		displayFolder.open();
 
 		gui.open();
 	}

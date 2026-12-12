@@ -1,6 +1,6 @@
 import { World } from '../world/World';
 import { IUpdatable } from '../interfaces/IUpdatable';
-export declare type SpawnVehicleType = 'car' | 'truck' | 'van';
+export declare type SpawnVehicleType = 'car' | 'truck' | 'van' | 'coupe' | 'hatchback' | 'offroad';
 /**
  * Car + truck + van spawner.
  *

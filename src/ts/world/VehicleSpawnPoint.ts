@@ -6,6 +6,9 @@ import { Airplane } from '../vehicles/Airplane';
 import { Car } from '../vehicles/Car';
 import { Truck } from '../vehicles/Truck';
 import { Van } from '../vehicles/Van';
+import { Coupe } from '../vehicles/Coupe';
+import { Hatchback } from '../vehicles/Hatchback';
+import { Offroad } from '../vehicles/Offroad';
 import * as Utils from '../core/FunctionLibrary';
 import { Vehicle } from '../vehicles/Vehicle';
 import { Character } from '../characters/Character';
@@ -95,6 +98,9 @@ export class VehicleSpawnPoint implements ISpawnPoint
 			case 'car': return new Car(model);
 			case 'truck': return new Truck(model);
 			case 'van': return new Van(model);
+			case 'coupe': return new Coupe(model);
+			case 'hatchback': return new Hatchback(model);
+			case 'offroad': return new Offroad(model);
 			case 'heli': return new Helicopter(model);
 			case 'airplane': return new Airplane(model);
 		}

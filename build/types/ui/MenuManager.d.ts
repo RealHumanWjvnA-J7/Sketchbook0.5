@@ -6,6 +6,7 @@ export declare class MenuManager {
     network: NetworkManager;
     visible: boolean;
     screen: Screen;
+    chatHidden: boolean;
     private root;
     private panel;
     private content;
@@ -29,6 +30,7 @@ export declare class MenuManager {
     private startMultiplayer;
     private buildSettings;
     private changeSetting;
+    toggleChat(): void;
     applyChatVisibility(): void;
     applyTransparency(): void;
     private buildChat;
@@ -38,6 +40,7 @@ export declare class MenuManager {
     private refreshAdminRows;
     private clear;
     private addTitle;
+    private addSection;
     private addNote;
     private addButton;
     private addCheckbox;

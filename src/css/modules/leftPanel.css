@@ -25,40 +25,6 @@
 	justify-content: flex-end;
 }
 
-.controls-title {
-	margin-bottom: 12px;
-	font-size: 15px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	opacity: 0.75;
-}
-
-.ctrl-row {
-	margin-bottom: 6px;
-	display: flex;
-	align-items: center;
-}
-
-.ctrl-key {
-	font-weight: bold;
-	display: inline-block;
-	font-family: 'Cutive Mono', monospace;
-	padding: 2px 5px;
-	margin-right: 2px;
-	min-width: 10px;
-	text-align: center;
-	margin-left: 2px;
-	background: #000;
-	border: 1px solid #666;
-	color: #fff;
-	font-size: 14px;
-}
-
-.ctrl-desc {
-	margin-left: 5px;
-	color: #d4d4d4;
-}
-
 /* Console / info stack */
 
 .console-stack {

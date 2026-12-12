@@ -10,6 +10,9 @@ import { Character } from '../characters/Character';
 import { Car } from '../vehicles/Car';
 import { Truck } from '../vehicles/Truck';
 import { Van } from '../vehicles/Van';
+import { Coupe } from '../vehicles/Coupe';
+import { Hatchback } from '../vehicles/Hatchback';
+import { Offroad } from '../vehicles/Offroad';
 import { SeatType } from '../enums/SeatType';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import { firebaseConfig, firebaseConfigured } from './firebaseConfig';
@@ -17,6 +20,26 @@ import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
 
 const remoteLoader = new GLTFLoader();
+
+const SHARED_VEHICLE_MODELS = ['car', 'truck', 'van', 'coupe', 'hatchback', 'offroad'];
+
+function normalizeVehicleModel(value: any): string
+{
+	return SHARED_VEHICLE_MODELS.indexOf(value) !== -1 ? value : 'car';
+}
+
+function createSharedVehicle(model: string, gltf: any): Car
+{
+	switch (model)
+	{
+		case 'truck': return new Truck(gltf);
+		case 'van': return new Van(gltf);
+		case 'coupe': return new Coupe(gltf);
+		case 'hatchback': return new Hatchback(gltf);
+		case 'offroad': return new Offroad(gltf);
+		default: return new Car(gltf);
+	}
+}
 
 export const LOBBY_NAMES: string[] = [];
 for (let i = 1; i <= 10; i++) LOBBY_NAMES.push('Lobby' + i);
@@ -586,7 +609,7 @@ export class NetworkManager
 		if (object === undefined)
 		{
 			const vehicleType = Number(data.type) || 2;
-			const vehicleModel = data.vehicleModel === 'truck' || data.vehicleModel === 'van' ? data.vehicleModel : 'car';
+			const vehicleModel = normalizeVehicleModel(data.vehicleModel);
 			object = makeRemoteVehicle(data.username || uid, vehicleType, key, vehicleModel);
 			this.remoteVehicles[key] = object;
 			this.world.graphicsWorld.add(object);
@@ -606,6 +629,18 @@ export class NetworkManager
 			else if (vehicleType === 2 && vehicleModel === 'van')
 			{
 				halfX = 0.66; halfY = 0.55; halfZ = 1.55;
+			}
+			else if (vehicleType === 2 && vehicleModel === 'coupe')
+			{
+				halfX = 0.64; halfY = 0.52; halfZ = 1.49;
+			}
+			else if (vehicleType === 2 && vehicleModel === 'hatchback')
+			{
+				halfX = 0.62; halfY = 0.55; halfZ = 1.34;
+			}
+			else if (vehicleType === 2 && vehicleModel === 'offroad')
+			{
+				halfX = 0.71; halfY = 0.55; halfZ = 1.38;
 			}
 
 			body.addShape(new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)));
@@ -814,10 +849,10 @@ export class NetworkManager
 		if (transfer === null || transfer === undefined) return;
 		if (transfer.lobby !== this.lobby || transfer.type !== 'car') return;
 
-		const vehicleModel = transfer.vehicleModel === 'truck' || transfer.vehicleModel === 'van' ? transfer.vehicleModel : 'car';
+		const vehicleModel = normalizeVehicleModel(transfer.vehicleModel);
 		remoteLoader.load('build/assets/' + vehicleModel + '.glb', (gltf: any) =>
 		{
-			const car = vehicleModel === 'truck' ? new Truck(gltf) : vehicleModel === 'van' ? new Van(gltf) : new Car(gltf);
+			const car = createSharedVehicle(vehicleModel, gltf);
 			car.spawnPoint = null;
 			car.userData.spawnedBy = transfer.spawnedBy || transfer.originalOwner || this.uid;
 			car.userData.transferredSharedVehicle = true;
@@ -1000,8 +1035,7 @@ function makeRemoteVehicle(name: string, vehicleType: number, key: string, vehic
 	let asset = 'car';
 	if (vehicleType === 1) asset = 'airplane';
 	else if (vehicleType === 3) asset = 'heli';
-	else if (vehicleType === 2 && vehicleModel === 'truck') asset = 'truck';
-	else if (vehicleType === 2 && vehicleModel === 'van') asset = 'van';
+	else if (vehicleType === 2) asset = normalizeVehicleModel(vehicleModel);
 
 	remoteLoader.load('build/assets/' + asset + '.glb', (gltf: any) =>
 	{
@@ -1047,13 +1081,17 @@ class RemotePlayer
 		this.object.name = 'RemotePlayer_' + name;
 		this.object.userData.noLOD = true;
 
+		// Animation clips reset the glTF root's position every frame. Keep the
+		// grounding offset on a separate container that animation cannot touch.
+		this.modelRoot = new THREE.Group();
+		this.modelRoot.position.y = -0.56;
+		this.object.add(this.modelRoot);
+
 		remoteLoader.load('build/assets/boxman.glb', (gltf: any) =>
 		{
 			if (this.disposed) return;
 
 			const scene = SkeletonUtils.clone(gltf.scene) as THREE.Object3D;
-			scene.position.y = -0.8;
-			this.modelRoot = scene;
 			scene.traverse((child: any) =>
 			{
 				if (child.isMesh)
@@ -1063,7 +1101,7 @@ class RemotePlayer
 				}
 			});
 
-			this.object.add(scene);
+			this.modelRoot.add(scene);
 			this.mixer = new THREE.AnimationMixer(scene);
 			this.animations = gltf.animations || [];
 			this.currentAnimation = '';
@@ -1094,10 +1132,8 @@ class RemotePlayer
 
 	public setInVehicle(inVehicle: boolean): void
 	{
-		if (this.inVehicle === inVehicle) return;
 		this.inVehicle = inVehicle;
 		this.object.visible = true;
-		if (this.modelRoot !== null) this.modelRoot.position.y = inVehicle ? -0.57 : -0.8;
 	}
 
 	public setTargetPose(position: THREE.Vector3, rotationY: number): void

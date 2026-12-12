@@ -8,6 +8,7 @@ interface SettingRow
 {
 	key: string;
 	label: string;
+	section?: string;
 	min?: number;
 	max?: number;
 	step?: number;
@@ -20,6 +21,7 @@ export class MenuManager
 	public network: NetworkManager;
 	public visible: boolean = true;
 	public screen: Screen = 'main';
+	public chatHidden: boolean = false;
 
 	private root: HTMLElement;
 	private panel: HTMLElement;
@@ -149,8 +151,15 @@ export class MenuManager
 		this.clear();
 		this.addTitle('Settings');
 
+		let currentSection = '';
 		for (const setting of this.settings)
 		{
+			if (setting.section !== undefined && setting.section !== currentSection)
+			{
+				currentSection = setting.section;
+				this.addSection(currentSection);
+			}
+
 			const value = this.world.params[setting.key];
 			if (typeof value === 'boolean') this.addCheckbox(setting.label, value, (v) => this.changeSetting(setting, v));
 			else if (typeof value === 'number') this.addSlider(setting.label, value, setting.min || 0, setting.max || 1, setting.step || 0.01, (v) => this.changeSetting(setting, v));
@@ -256,29 +265,45 @@ export class MenuManager
 	private buildSettings(): void
 	{
 		this.settings = [
-			{ key: 'UI_Transparency', label: 'UI Transparency', min: 0, max: 75, step: 1, handler: () => this.applyTransparency() },
-			{ key: 'Pointer_Lock', label: 'Pointer Lock' },
-			{ key: 'Mouse_Sensitivity', label: 'Mouse Sensitivity', min: 0, max: 1, step: 0.01 },
-			{ key: 'Time_Scale', label: 'Time Scale', min: 0, max: 1, step: 0.01, handler: (v) => this.world.setTimeScale(v) },
-			{ key: 'Shadows', label: 'Shadows', handler: (v) => this.world.setShadowsEnabled(v) },
-			{ key: 'Shadow_Map_Size', label: 'Shadow Map Size', min: 512, max: 4096, step: 512, handler: (v) => this.world.setShadowMapSize(v) },
-			{ key: 'Shadow_Bias', label: 'Shadow Bias', min: -0.001, max: 0.001, step: 0.00001, handler: (v) => this.world.setShadowBias(v) },
-			{ key: 'Shadow_Radius', label: 'Shadow Radius', min: 0, max: 8, step: 0.1, handler: (v) => this.world.setShadowRadius(v) },
-			{ key: 'Shadow_Distance', label: 'Shadow Distance', min: 50, max: 600, step: 1, handler: (v) => this.world.setShadowDistance(v) },
-			{ key: 'FXAA', label: 'FXAA' },
-			{ key: 'VSync', label: 'V-Sync' },
-			{ key: 'Bloom', label: 'Bloom' },
-			{ key: 'Bloom_Strength', label: 'Bloom Strength', min: 0, max: 0.45, step: 0.01 },
-			{ key: 'Day_Night_Cycle', label: 'Day / Night' },
-			{ key: 'Object_LOD', label: 'Object LOD' },
-			{ key: 'Player_Vehicle_Collisions', label: 'Player / Vehicle Collisions', handler: (v) => this.world.applyPlayerVehicleCollisions(v) },
-			{ key: 'Chat_Enabled', label: 'Chat' },
-			{ key: 'Chat_Proximity_Radius', label: 'Chat Proximity Radius', min: 5, max: 150, step: 1 },
-			{ key: 'Voice_Enabled', label: 'Voice Chat' },
-			{ key: 'Push_To_Talk', label: 'Push to Talk', handler: (v) => this.network.voice.setPushToTalk(v) },
-			{ key: 'Voice_Mode', label: 'Voice Mode', min: 0, max: 1, step: 1, handler: (v) => this.network.voice.setMode(v === 0 ? 'proximity' : 'full') },
-			{ key: 'Voice_Proximity_Radius', label: 'Voice Proximity Radius', min: 5, max: 150, step: 1 },
-			{ key: 'Voice_Volume', label: 'Voice Volume', min: 0, max: 1, step: 0.01 },
+			// Display
+			{ key: 'UI_Transparency', label: 'UI Transparency', section: 'Display', min: 0, max: 75, step: 1, handler: () => this.applyTransparency() },
+			{ key: 'FXAA', label: 'FXAA', section: 'Display' },
+			{ key: 'VSync', label: 'V-Sync', section: 'Display' },
+			{ key: 'Bloom', label: 'Bloom', section: 'Display' },
+			{ key: 'Bloom_Strength', label: 'Bloom Strength', section: 'Display', min: 0, max: 0.45, step: 0.01 },
+			{ key: 'Shadows', label: 'Shadows', section: 'Display', handler: (v) => this.world.setShadowsEnabled(v) },
+			{ key: 'Shadow_Map_Size', label: 'Shadow Map Size', section: 'Display', min: 512, max: 4096, step: 512, handler: (v) => this.world.setShadowMapSize(v) },
+			{ key: 'Shadow_Bias', label: 'Shadow Bias', section: 'Display', min: -0.001, max: 0.001, step: 0.00001, handler: (v) => this.world.setShadowBias(v) },
+			{ key: 'Shadow_Normal_Bias', label: 'Shadow Normal Bias', section: 'Display', min: 0, max: 0.1, step: 0.001, handler: (v) => this.world.setShadowNormalBias(v) },
+			{ key: 'Shadow_Radius', label: 'Shadow Radius', section: 'Display', min: 0, max: 8, step: 0.1, handler: (v) => this.world.setShadowRadius(v) },
+			{ key: 'Shadow_Distance', label: 'Shadow Distance', section: 'Display', min: 50, max: 600, step: 1, handler: (v) => this.world.setShadowDistance(v) },
+			{ key: 'Shadow_Light_Intensity', label: 'Shadow Light Intensity', section: 'Display', min: 0, max: 5, step: 0.1, handler: (v) => this.world.setShadowLightIntensity(v) },
+			{ key: 'Day_Night_Cycle', label: 'Day / Night', section: 'Display' },
+
+			// Controls
+			{ key: 'Pointer_Lock', label: 'Pointer Lock', section: 'Controls' },
+			{ key: 'Mouse_Sensitivity', label: 'Mouse Sensitivity', section: 'Controls', min: 0, max: 1, step: 0.01 },
+
+			// World
+			{ key: 'Time_Scale', label: 'Time Scale', section: 'World', min: 0, max: 1, step: 0.01, handler: (v) => this.world.setTimeScale(v) },
+			{ key: 'Object_LOD', label: 'Object LOD', section: 'World' },
+			{ key: 'Object_Render_Distance', label: 'Object Render Distance', section: 'World', min: 50, max: 1000, step: 10 },
+			{ key: 'Player_Vehicle_Collisions', label: 'Player / Vehicle Collisions', section: 'World', handler: (v) => this.world.applyPlayerVehicleCollisions(v) },
+
+			// Chat
+			{ key: 'Chat_Enabled', label: 'Chat', section: 'Chat' },
+			{ key: 'Chat_Proximity_Radius', label: 'Chat Proximity Radius', section: 'Chat', min: 5, max: 150, step: 1 },
+
+			// Voice
+			{ key: 'Voice_Enabled', label: 'Voice Chat', section: 'Voice' },
+			{ key: 'Push_To_Talk', label: 'Push to Talk', section: 'Voice', handler: (v) => this.network.voice.setPushToTalk(v) },
+			{ key: 'Voice_Mode', label: 'Voice Mode', section: 'Voice', min: 0, max: 1, step: 1, handler: (v) => this.network.voice.setMode(v === 0 ? 'proximity' : 'full') },
+			{ key: 'Voice_Proximity_Radius', label: 'Voice Proximity Radius', section: 'Voice', min: 5, max: 150, step: 1 },
+			{ key: 'Voice_Volume', label: 'Voice Volume', section: 'Voice', min: 0, max: 1, step: 0.01 },
+
+			// Debug
+			{ key: 'Debug_Physics', label: 'Debug Physics', section: 'Debug', handler: (v) => this.world.setDebugPhysics(v) },
+			{ key: 'Debug_FPS', label: 'Debug FPS', section: 'Debug' },
 		];
 	}
 
@@ -293,9 +318,16 @@ export class MenuManager
 		this.applyChatVisibility();
 	}
 
+	public toggleChat(): void
+	{
+		this.chatHidden = !this.chatHidden;
+		this.applyChatVisibility();
+	}
+
 	public applyChatVisibility(): void
 	{
 		document.body.classList.toggle('chat-disabled', this.world.params.Chat_Enabled === false);
+		document.body.classList.toggle('chat-hidden', this.chatHidden);
 	}
 
 	public applyTransparency(): void
@@ -468,6 +500,14 @@ export class MenuManager
 		title.className = 'menu-title';
 		title.textContent = text;
 		this.content.appendChild(title);
+	}
+
+	private addSection(text: string): void
+	{
+		const section = document.createElement('div');
+		section.className = 'menu-section';
+		section.textContent = text;
+		this.content.appendChild(section);
 	}
 
 	private addNote(text: string): void

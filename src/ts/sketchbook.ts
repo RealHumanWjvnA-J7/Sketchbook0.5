@@ -7,5 +7,8 @@ export { Vehicle } from './vehicles/Vehicle';
 export { Car } from './vehicles/Car';
 export { Truck } from './vehicles/Truck';
 export { Van } from './vehicles/Van';
+export { Coupe } from './vehicles/Coupe';
+export { Hatchback } from './vehicles/Hatchback';
+export { Offroad } from './vehicles/Offroad';
 export { Airplane } from './vehicles/Airplane';
 export { Helicopter } from './vehicles/Helicopter';
