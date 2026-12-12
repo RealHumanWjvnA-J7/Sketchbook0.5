@@ -40,6 +40,7 @@ export class Car extends Vehicle implements IControllable
 	public drive: string = 'awd';
 	public engineForce: number = 500;
 	public maxSpeedScale: number = 1;
+	public controllerSteering: number = 0;	// analog -1.5..1.5; keyboard remains ORed in physicsPreStep
 	get speed(): number {
 		return this._speed;
 	}
@@ -80,7 +81,7 @@ export class Car extends Vehicle implements IControllable
 			'view': new KeyBinding('KeyV'),
 		};
 
-		this.steeringSimulator = new SpringSimulator(60, 10, 0.6);
+		this.steeringSimulator = new SpringSimulator(60, 4, 0.75);
 	}
 
 	public noDirectionPressed(): boolean
@@ -289,18 +290,24 @@ export class Car extends Vehicle implements IControllable
 			? Utils.getSignedAngleBetweenVectors(Utils.threeVector(velocity), horizontalForward)
 			: 0;
 
-		const maxSteerVal = 0.8;
-		let speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) * 0.3, 1, 100);
+		const maxSteerVal = 1.15;
+		let speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) * 0.22, 1, 100);
+		const controllerSteering = isFinite(this.controllerSteering) ? THREE.MathUtils.clamp(this.controllerSteering, -1.5, 1.5) : 0;
+		const keyboardSteering = (this.actions.right.isPressed ? 1 : 0) - (this.actions.left.isPressed ? 1 : 0);
+		const steeringInput = THREE.MathUtils.clamp(controllerSteering + keyboardSteering, -1.5, 1.5);
+		const magnitude = THREE.MathUtils.clamp(Math.abs(steeringInput), 0, 1.5);
+		const steeringBound = maxSteerVal * magnitude;
+		const steeringAmount = maxSteerVal * magnitude / speedFactor;
 
-		if (this.actions.right.isPressed)
+		if (steeringInput > .01)
 		{
-			let steering = Math.min(-maxSteerVal / speedFactor, -driftCorrection);
-			this.steeringSimulator.target = THREE.MathUtils.clamp(steering, -maxSteerVal, maxSteerVal);
+			let steering = Math.min(-steeringAmount, -driftCorrection);
+			this.steeringSimulator.target = THREE.MathUtils.clamp(steering, -steeringBound, steeringBound);
 		}
-		else if (this.actions.left.isPressed)
+		else if (steeringInput < -.01)
 		{
-			let steering = Math.max(maxSteerVal / speedFactor, -driftCorrection);
-			this.steeringSimulator.target = THREE.MathUtils.clamp(steering, -maxSteerVal, maxSteerVal);
+			let steering = Math.max(steeringAmount, -driftCorrection);
+			this.steeringSimulator.target = THREE.MathUtils.clamp(steering, -steeringBound, steeringBound);
 		}
 		else this.steeringSimulator.target = 0;
 

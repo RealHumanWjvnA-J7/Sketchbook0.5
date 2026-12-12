@@ -136,29 +136,30 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 
 | Controller | On foot | In car | In aircraft / helicopter |
 | --- | --- | --- | --- |
-| Left stick | Move | Steer | Pitch + roll |
-| Right stick | Camera | Camera | Camera; LB/RB + D-pad provide aircraft yaw |
-| RT / RB | — / sprint with RB | Accelerate | RT accelerate / ascend; RB can yaw in aircraft |
-| LT | — | Reverse | Brake / reverse; LT + A descend in helicopter; LT brake in aircraft |
-| A | Jump | Handbrake / brake | Brake; A + LT descend in helicopter |
-| X | Enter driver | Exit | Exit |
-| B | Enter passenger | Switch free seat | Switch free seat |
+| Left stick | Move | Analog steer | Pitch + roll |
+| Right stick | Camera | Camera | Camera; aircraft / helicopter yaw uses D-pad right + down |
+| **RT** | — | **Accelerate** | Accelerate / ascend |
+| **LT** | — | **Brake + reverse** | Brake / reverse |
+| **B** | Enter passenger | **Brake** | Brake in aircraft; B or LT or A descend in helicopter |
+| **A** | **Jump** | — | Brake; A + LT descend in helicopter |
+| **X** | **Push-to-talk** | **Push-to-talk** | **Push-to-talk** |
+| **RB** | **Enter** | **Exit** | **Enter / exit** inside; **enter** on foot |
+| **LB** | **Open / close menu** | **Open / close menu** | **Open / close menu** |
 | Y | — | Reset flip | — |
-| LS click | Sprint | Brake | Wheel brake in aircraft; fast in free camera |
-| LS click in car | — | Emergency brake | — |
+| LS click | Sprint | — | Wheel brake in aircraft; fast in free camera |
 | RS click | — | First-person toggle | First-person toggle |
-| LB | Push-to-talk | Push-to-talk | Push-to-talk |
+| **D-pad up** | **Car spawner** | **Car spawner** | **Car spawner** |
+| **D-pad left** | **Chat** | **Chat** | **Chat** |
+| D-pad right / down | Secondary movement where available | Secondary movement where available | Aircraft yaw |
 | View | Spawn chooser | Spawn chooser | Spawn chooser |
-| Menu | Main menu | Main menu | Main menu |
-| Guide / Xbox button | Main menu | Main menu | Main menu |
+| Menu / Guide | Main menu | Main menu | Main menu |
 | Share (Series X/S when exposed) | Chat | Chat | Chat |
-| D-pad + left stick | Steer / move where supported | Steer | Pitch / roll + yaw where supported |
 
-**Aircraft detail:** airplane throttle uses RT; brake uses LT/A. Helicopter ascend uses RT; descend uses LT/A or A+LT. In-car left-stick-click braking is merged with A. Controller steering includes deadzone, curved response, disconnected-pad release, context-sensitive driving, and independent voice push-to-talk.
+Controller steering includes deadzone, curved response, analog magnitude, safe speed scaling, faster response, disconnected-pad release, context-sensitive driving, and independent voice push-to-talk. RB enter prefers a free driver seat; **B** on foot requests a free passenger seat; B inside cars brakes.
 
 ### Menu
 
-D-pad + left stick navigate; **A** activate; **B** Back; **Y** Settings; **Menu** or **Guide** hide; **View** Main; **Share** toggle chat when exposed. Slider left/right adjusts; select left/right changes; checkbox A toggles. A on-screen keyboard for chat/user-name fields is not added; keyboard remains available.
+D-pad + left stick navigate; **A** activate; **B** Back; **Y** Settings; **LB**, **Menu**, or **Guide** hide / close; **View** Main; **D-pad left** or **Share** toggle chat when exposed. Slider left/right adjusts; select left/right changes; checkbox A toggles. A on-screen keyboard for chat/user-name fields is not added; keyboard remains available.
 
 ## Controls
 
@@ -167,7 +168,7 @@ D-pad + left stick navigate; **A** activate; **B** Back; **Y** Settings; **Menu*
 | `W A S D` | Move / steer |
 | `Shift` | Sprint |
 | `Space` | Jump / handbrake |
-| `F` / `G` | Enter nearest free **driver** / **passenger** seat (scored door matching + obstacle-aware auto-approach; falls back to any free seat) |
+| `F` / `G` | Enter nearest free **driver** / **passenger** seat (scored free-door matching + local-grid **A\* obstacle-aware auto-approach + replanning**; falls back to any free seat) |
 | `F` | Exit vehicle |
 | `V` | Car camera / first-person toggle |
 | `R` | Reset flipped vehicle upright |

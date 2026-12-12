@@ -26,6 +26,8 @@ export declare class MenuManager {
     showAdmin(): void;
     hideMenu(): void;
     showMenu(): void;
+    toggleMenu(): void;
+    private inputManagerResetControls;
     private startSingleplayer;
     private startMultiplayer;
     private buildSettings;

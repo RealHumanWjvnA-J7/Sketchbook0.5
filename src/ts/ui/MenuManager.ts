@@ -238,12 +238,24 @@ export class MenuManager
 		this.visible = false;
 		document.body.classList.remove('menu-open');
 		this.root.style.display = 'none';
+		this.inputManagerResetControls();
+		if (document.pointerLockElement !== null) document.exitPointerLock();
 	}
 
 	public showMenu(): void
 	{
 		this.visible = true;
 		this.showMainMenu();
+	}
+
+	public toggleMenu(): void
+	{
+		if (this.visible) this.hideMenu(); else this.showMenu();
+	}
+
+	private inputManagerResetControls(): void
+	{
+		this.world.inputManager?.resetReceiverControls();
 	}
 
 	// ------------------------------------------------------------------

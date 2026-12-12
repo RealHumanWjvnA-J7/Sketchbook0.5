@@ -124,14 +124,15 @@ export class GamepadManager
 
 		this.syncHeldActions(this.mapGameplay(pad, buttons));
 
-		if (justPressed(BUTTON_VIEW))
+		if (justPressed(BUTTON_DPAD_UP))
 		{
 			if (this.inputManager.world?.carSpawner !== undefined) this.inputManager.world.carSpawner.toggle();
 		}
+		if (justPressed(BUTTON_DPAD_LEFT)) this.inputManager.world?.menuManager?.toggleChat();
+		if (justPressed(BUTTON_LB)) this.inputManager.world?.menuManager?.toggleMenu();
 		if (justPressed(BUTTON_MENU) || justPressed(BUTTON_GUIDE)) this.inputManager.world?.menuManager?.showMainMenu();
-		if (justPressed(BUTTON_SHARE)) this.inputManager.world?.menuManager?.toggleChat();
-		if (justPressed(BUTTON_LB)) this.startVoice();
-		if (justReleased(BUTTON_LB)) this.releaseVoice();
+		if (justPressed(BUTTON_X)) this.startVoice();
+		if (justReleased(BUTTON_X)) this.releaseVoice();
 
 		const receiver = this.inputManager.inputReceiver;
 		if (receiver !== undefined && receiver !== null)
@@ -181,7 +182,13 @@ export class GamepadManager
 		return result;
 	}
 
-	public releaseHeldActions(): void { this.syncHeldActions([]); }
+	public releaseHeldActions(): void
+	{
+		this.syncHeldActions([]);
+		const receiver = this.inputManager.inputReceiver as any;
+		if (receiver !== undefined && receiver !== null) receiver.controllerSteering = 0;
+	}
+
 	public releaseControllerActions(): void { this.releaseHeldActions(); }
 
 	public isControllerPressingCode(code: string, receiver: any): boolean
@@ -229,9 +236,9 @@ export class GamepadManager
 		const deadzone = this.deadzone();
 		const leftX = applyDeadzone(this.axis(pad, AXIS_LEFT_X), deadzone);
 		const leftY = applyDeadzone(this.axis(pad, AXIS_LEFT_Y), deadzone);
-		const left = leftX < -.05 || buttons[BUTTON_DPAD_LEFT] === true;
+		const left = leftX < -.05;	// D-pad left is reserved for chat
 		const right = leftX > .05 || buttons[BUTTON_DPAD_RIGHT] === true;
-		const up = leftY < -.05 || buttons[BUTTON_DPAD_UP] === true;
+		const up = leftY < -.05;	// D-pad up is reserved for spawner
 		const down = leftY > .05 || buttons[BUTTON_DPAD_DOWN] === true;
 		const leftTrigger = this.trigger(pad, BUTTON_LT, 4);
 		const rightTrigger = this.trigger(pad, BUTTON_RT, 5);
@@ -241,49 +248,48 @@ export class GamepadManager
 			if (receiver.characterCapsule !== undefined)
 			{
 				add('left', left); add('right', right); add('up', up); add('down', down);
-				add('run', buttons[BUTTON_LEFT_STICK] === true || buttons[BUTTON_RB] === true);
+				add('run', buttons[BUTTON_LEFT_STICK] === true); // RB is reserved for enter; LB opens menu
 				add('jump', buttons[BUTTON_A] === true);
-				add('enter', buttons[BUTTON_X] === true);
+				add('enter', buttons[BUTTON_RB] === true);
 				add('enter_passenger', buttons[BUTTON_B] === true);
 			}
 			else if (receiver.actions?.forward !== undefined)
 			{
-				// Free camera: left stick moves, LB/RB moves vertical, LS sprints.
+				// Free camera: left stick moves, D-pad right/down moves vertical, LS sprints.
+				// LB opens menu, RB enters vehicles, D-pad up spawns, D-pad left chats.
 				add('left', left); add('right', right); add('forward', up); add('back', down);
-				add('up', buttons[BUTTON_RB] === true); add('down', buttons[BUTTON_LB] === true);
+				add('up', buttons[BUTTON_DPAD_RIGHT] === true); add('down', buttons[BUTTON_DPAD_DOWN] === true);
 				add('fast', buttons[BUTTON_LEFT_STICK] === true);
 			}
 		}
 		else if (receiver.entityType === EntityType.Car)
 		{
-			add('left', left); add('right', right);
-			add('throttle', rightTrigger > .05 || buttons[BUTTON_RB] === true);
-			add('reverse', leftTrigger > .05);
-			add('brake', buttons[BUTTON_A] === true || buttons[BUTTON_LEFT_STICK] === true);
-			add('exitVehicle', buttons[BUTTON_X] === true);
-			add('seat_switch', buttons[BUTTON_B] === true);
+			// Left stick X supplies analog steering; keyboard steering remains ORed in Car.
+			// Reserved D-pad up/left + menu buttons stay global. Right + down remain secondary D-pad movement.
+			receiver.controllerSteering = clamp(leftX * this.controllerSensitivity(), -1.5, 1.5);
+			add('throttle', rightTrigger > .05);	// RT accelerate
+			add('reverse', leftTrigger > .05);	// LT brake/reverse
+			add('brake', leftTrigger > .05 || buttons[BUTTON_B] === true); // LT + B brake
+			add('exitVehicle', buttons[BUTTON_RB] === true);	// RB enter/exit
+			add('seat_switch', buttons[BUTTON_VIEW] === true);
 			add('resetFlip', buttons[BUTTON_Y] === true);
 			add('view', buttons[BUTTON_RIGHT_STICK] === true);
 		}
 		else if (receiver.entityType === EntityType.Airplane)
 		{
-			add('rollLeft', left); add('rollRight', right);
-			add('pitchDown', up); add('pitchUp', down);	// stick forward = nose down
-			add('yawLeft', buttons[BUTTON_LB] === true || buttons[BUTTON_DPAD_LEFT] === true);
-			add('yawRight', buttons[BUTTON_RB] === true || buttons[BUTTON_DPAD_RIGHT] === true);
-			add('throttle', rightTrigger > .05);	// RB remains yaw; use RT for throttle
-			add('brake', leftTrigger > .05 || buttons[BUTTON_A] === true);
+			add('rollLeft', left); add('rollRight', right); add('pitchDown', up); add('pitchUp', down);	// stick forward = nose down
+			add('yawLeft', buttons[BUTTON_DPAD_DOWN] === true); add('yawRight', buttons[BUTTON_DPAD_RIGHT] === true);
+			add('throttle', rightTrigger > .05); add('brake', leftTrigger > .05 || buttons[BUTTON_B] === true);
 			add('wheelBrake', buttons[BUTTON_LEFT_STICK] === true);
-			add('exitVehicle', buttons[BUTTON_X] === true); add('seat_switch', buttons[BUTTON_B] === true);
+			add('exitVehicle', buttons[BUTTON_RB] === true); add('seat_switch', buttons[BUTTON_VIEW] === true);
 			add('view', buttons[BUTTON_RIGHT_STICK] === true);
 		}
 		else if (receiver.entityType === EntityType.Helicopter)
 		{
 			add('rollLeft', left); add('rollRight', right); add('pitchDown', up); add('pitchUp', down);
-			add('yawLeft', buttons[BUTTON_LB] === true || buttons[BUTTON_DPAD_LEFT] === true);
-			add('yawRight', buttons[BUTTON_RB] === true || buttons[BUTTON_DPAD_RIGHT] === true);
-			add('ascend', rightTrigger > .05); add('descend', leftTrigger > .05 || buttons[BUTTON_A] === true);
-			add('exitVehicle', buttons[BUTTON_X] === true); add('seat_switch', buttons[BUTTON_B] === true);
+			add('yawLeft', buttons[BUTTON_DPAD_DOWN] === true); add('yawRight', buttons[BUTTON_DPAD_RIGHT] === true);
+			add('ascend', rightTrigger > .05); add('descend', leftTrigger > .05 || buttons[BUTTON_A] === true || buttons[BUTTON_B] === true);
+			add('exitVehicle', buttons[BUTTON_RB] === true); add('seat_switch', buttons[BUTTON_VIEW] === true);
 			add('view', buttons[BUTTON_RIGHT_STICK] === true);
 		}
 
@@ -353,14 +359,15 @@ export class GamepadManager
 		const previousY = this.previousAxes[AXIS_LEFT_Y] || 0;
 		const up = justPressed(BUTTON_DPAD_UP) || (stickY < -.55 && previousY >= -.55);
 		const down = justPressed(BUTTON_DPAD_DOWN) || (stickY > .55 && previousY <= .55);
-		const left = justPressed(BUTTON_DPAD_LEFT) || (stickX < -.55 && previousX >= -.55);
+		const left = stickX < -.55 && previousX >= -.55;
 		const right = justPressed(BUTTON_DPAD_RIGHT) || (stickX > .55 && previousX <= .55);
 
 		if (justPressed(BUTTON_A)) this.activateFocused();
 		if (justPressed(BUTTON_B)) this.menuBack();
 		if (justPressed(BUTTON_Y)) menu.showSettings();
+		if (justPressed(BUTTON_LB)) menu.hideMenu();
 		if (justPressed(BUTTON_MENU) || justPressed(BUTTON_GUIDE)) menu.hideMenu();
-		if (justPressed(BUTTON_SHARE)) menu.toggleChat();
+		if (justPressed(BUTTON_DPAD_LEFT) || justPressed(BUTTON_SHARE)) menu.toggleChat();
 		if (justPressed(BUTTON_VIEW)) menu.showMainMenu();
 		if (up) this.moveFocus(-1); if (down) this.moveFocus(1);
 		if (left) this.menuLeft(); if (right) this.menuRight();
@@ -492,6 +499,11 @@ export class GamepadManager
 		}
 		return Math.max(0, Math.min(1, value));
 	}
+}
+
+function clamp(value: number, min: number, max: number): number
+{
+	return Math.max(min, Math.min(max, isFinite(value) ? value : 0));
 }
 
 function applyDeadzone(value: number, deadzone: number): number

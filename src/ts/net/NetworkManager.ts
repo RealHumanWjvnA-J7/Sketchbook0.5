@@ -767,6 +767,8 @@ export class NetworkManager
 		{
 			object.position.copy(targetPosition); object.quaternion.copy(targetQuaternion);
 		}
+		object.userData.occupiedSeats = Array.isArray(data.occupiedSeats) ? data.occupiedSeats.slice() : [];
+		object.userData.occupants = data.occupants !== undefined && data.occupants !== null ? data.occupants : {};
 		this.noteReceive(data.seen);
 		syncRemoteWheels(object, data.wheels);
 
@@ -856,9 +858,10 @@ export class NetworkManager
 			}
 			else
 			{
-				// Keep a correctly seated player from flashing through a fallen /
-				// overlapping pose while its shared vehicle + seat stream in.
-				remote.object.visible = false;
+				// Never make a remote player invisible. Until shared vehicle +
+				// seat data streams in, keep the last synchronized world pose;
+				// switch to exact seat attachment as soon as matching data exists.
+				remote.detachFromVehicle(this.world.graphicsWorld, position, rotationY);
 			}
 		}
 		else remote.detachFromVehicle(this.world.graphicsWorld, position, rotationY);
@@ -959,30 +962,26 @@ export class NetworkManager
 		});
 	}
 
-	private findFreeSeat(vehicle: any, key: string, preferredType: SeatType, allowFallback: boolean = true): { seat: VehicleSeat; name: string } | null
+	private findFreeSeat(vehicle: any, key: string, preferredType: SeatType, allowFallback: boolean = true, requestedName: string = ''): { seat: VehicleSeat; name: string } | null
 	{
-		const seats: VehicleSeat[] = vehicle.seats || [];
-		const claims = this.remoteSeatClaims[key] || {};
-		const passes = allowFallback ? 2 : 1;
-
-		for (let pass = 0; pass < passes; pass++)
+		const seats: VehicleSeat[] = vehicle.seats || []; const claims = this.remoteSeatClaims[key] || {};
+		const available: { seat: VehicleSeat; name: string }[] = [];
+		for (let i = 0; i < seats.length; i++)
 		{
-			for (let i = 0; i < seats.length; i++)
-			{
-				const seat = seats[i];
-				if (seat === null || seat === undefined) continue;
-				if (pass === 0 && seat.type !== preferredType) continue;
-				if (pass === 1 && seat.type === preferredType) continue;
-				if (pass === 1 && seat.type !== SeatType.Driver && seat.type !== SeatType.Passenger) continue;
-				if (seat.occupiedBy !== null && seat.occupiedBy !== undefined) continue;
-
-				const name = vehicleSeatName(seat, i);
-				if (claims[name] !== undefined && claims[name] !== null && claims[name] !== '') continue;
-				return { seat: seat, name: name };
-			}
+			const seat = seats[i]; if (seat === null || seat === undefined) continue;
+			if (seat.type !== SeatType.Driver && seat.type !== SeatType.Passenger) continue;
+			if (seat.occupiedBy !== null && seat.occupiedBy !== undefined) continue;
+			const name = vehicleSeatName(seat, i);
+			if (claims[name] !== undefined && claims[name] !== null && claims[name] !== '') continue;
+			available.push({ seat: seat, name: name });
 		}
-
-		return null;
+		if (available.length === 0) return null;
+		if (requestedName !== '')
+		{
+			const requested = available.find((entry) => entry.name === requestedName); if (requested !== undefined) return requested;
+		}
+		const preferred = available.find((entry) => entry.seat.type === preferredType); if (preferred !== undefined) return preferred;
+		return allowFallback ? available[0] : null;
 	}
 
 	private hasAnySharedOccupants(vehicle: any, key: string): boolean
@@ -1005,7 +1004,7 @@ export class NetworkManager
 		const from = request.from || '';
 		if (from === '' || !this.enabled || this.db === null) return;
 
-		const available = this.findFreeSeat(vehicle, key, preferredType, true);
+		const available = this.findFreeSeat(vehicle, key, preferredType, true, request.requestedSeat || request.seatName || '');
 		if (available === null) return;
 		if (this.remoteSeatClaims[key] === undefined) this.remoteSeatClaims[key] = {};
 		this.remoteSeatClaims[key][available.name] = from;
@@ -1058,20 +1057,76 @@ export class NetworkManager
 		}
 	}
 
-	public findRemoteCarCandidate(position: THREE.Vector3, maxDistance: number = 10): { ownerUid: string; vehicleKey: string; key: string; distance: number } | null
+	public findRemoteCarCandidate(
+		position: THREE.Vector3,
+		maxDistance: number = 14,
+		wantsToDrive: boolean = true
+	): { ownerUid: string; vehicleKey: string; key: string; distance: number; seatName?: string; seatType?: SeatType } | null
 	{
-		let best: { ownerUid: string; vehicleKey: string; key: string; distance: number } = null;
+		let best: { ownerUid: string; vehicleKey: string; key: string; distance: number; seatName?: string; seatType?: SeatType } = null;
+		const preferredType = wantsToDrive ? SeatType.Driver : SeatType.Passenger;
+		const fallbackType = wantsToDrive ? SeatType.Passenger : SeatType.Driver;
+		const pointWorldPosition = new THREE.Vector3();
 
 		for (const key in this.remoteVehicles)
 		{
 			if (!this.remoteVehicles.hasOwnProperty(key)) continue;
-			const meta = this.remoteVehicleMeta[key];
-			if (meta === undefined || meta.type !== 2) continue;
-
+			const meta = this.remoteVehicleMeta[key]; if (meta === undefined || meta.type !== 2) continue;
 			const object = this.remoteVehicles[key];
-			const distance = object.position.distanceTo(position);
-			if (distance > maxDistance) continue;
-			if (best === null || distance < best.distance) best = { ownerUid: meta.ownerUid, vehicleKey: meta.vehicleKey, key: key, distance: distance };
+			object.updateMatrixWorld(true);
+			const occupiedSeats: string[] = Array.isArray(object.userData.occupiedSeats) ? object.userData.occupiedSeats : [];
+			let bestOnVehicle: { seatName: string; seatType: SeatType; score: number } = null;
+
+			const seatNames: string[] = [];
+			object.traverse((child) =>
+			{
+				if (child.userData?.data === 'seat' && child.name !== '' && seatNames.indexOf(child.name) === -1) seatNames.push(child.name);
+			});
+			// Some remote models expose only seat_* names without extras; retain fallbacks.
+			if (seatNames.length === 0)
+			{
+				let i = 1; while (i <= 8 && object.getObjectByName('seat_' + i) !== null) { seatNames.push('seat_' + i); i++; }
+			}
+
+			for (const seatName of seatNames)
+			{
+				const seatPointObject = object.getObjectByName(seatName); if (seatPointObject === null || seatPointObject === undefined) continue;
+				if (occupiedSeats.indexOf(seatName) !== -1) continue;
+				const type = seatPointObject.userData?.seat_type === SeatType.Driver ? SeatType.Driver : SeatType.Passenger;
+				const rawEntryNames = (seatPointObject.userData?.entry_points || '').toString().split(';').filter((name: string) => name.length > 0);
+				const match = seatName.match(/(\d+)$/);
+				if (rawEntryNames.length === 0 && match !== null) rawEntryNames.push('entrance_' + match[1]);
+				const entryPoints: THREE.Object3D[] = [];
+				for (const name of rawEntryNames)
+				{
+					const point = object.getObjectByName(name); if (point !== null && point !== undefined) entryPoints.push(point);
+				}
+				if (entryPoints.length === 0) entryPoints.push(seatPointObject);
+
+				for (const point of entryPoints)
+				{
+					point.getWorldPosition(pointWorldPosition); // read transformed world-space door location
+					if (!isFinite(pointWorldPosition.x) || !isFinite(pointWorldPosition.y) || !isFinite(pointWorldPosition.z)) continue;
+					const horizontalDistance = Math.sqrt((pointWorldPosition.x - position.x) * (pointWorldPosition.x - position.x) + (pointWorldPosition.z - position.z) * (pointWorldPosition.z - position.z));
+					const totalDistance = pointWorldPosition.distanceTo(position); if (totalDistance > maxDistance) continue;
+					const typePenalty = type === preferredType ? 0 : type === fallbackType ? .6 : 1;
+					const score = horizontalDistance + totalDistance * .08 + typePenalty;
+					if (bestOnVehicle === null || score < bestOnVehicle.score) bestOnVehicle = { seatName: seatName, seatType: type, score: score };
+				}
+			}
+
+			if (bestOnVehicle !== null)
+			{
+				const candidate = {
+					ownerUid: meta.ownerUid,
+					vehicleKey: meta.vehicleKey,
+					key: key,
+					distance: bestOnVehicle.score,
+					seatName: bestOnVehicle.seatName,
+					seatType: bestOnVehicle.seatType,
+				};
+				if (best === null || candidate.distance < best.distance) best = candidate;
+			}
 		}
 
 		return best;
@@ -1081,7 +1136,7 @@ export class NetworkManager
 	{
 		if (!this.enabled || !this.lobby || !this.isSignedIn()) return false;
 
-		const candidate = this.findRemoteCarCandidate(position, 10);
+		const candidate = this.findRemoteCarCandidate(position, 14, wantsToDrive);
 		if (candidate === null) return false;
 
 		this.db.ref('vehicleRequests/' + candidate.ownerUid).push({
@@ -1092,6 +1147,8 @@ export class NetworkManager
 			mode: wantsToDrive ? 'driver' : 'passenger',
 			key: candidate.vehicleKey,
 			remoteKey: candidate.key,
+			requestedSeat: candidate.seatName || '',
+			requestedSeatType: candidate.seatType || '',
 			at: Date.now(),
 		});
 

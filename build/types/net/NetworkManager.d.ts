@@ -2,6 +2,7 @@ import firebase from 'firebase/app';
 import 'firebase/database';
 import * as THREE from 'three';
 import { World } from '../world/World';
+import { SeatType } from '../enums/SeatType';
 import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
 export declare const LOBBY_NAMES: string[];
@@ -107,11 +108,13 @@ export declare class NetworkManager {
     private claimSharedSeat;
     private releaseRemoteSeatClaim;
     releaseRemoteSeatClaimsForUid(uid: string): void;
-    findRemoteCarCandidate(position: THREE.Vector3, maxDistance?: number): {
+    findRemoteCarCandidate(position: THREE.Vector3, maxDistance?: number, wantsToDrive?: boolean): {
         ownerUid: string;
         vehicleKey: string;
         key: string;
         distance: number;
+        seatName?: string;
+        seatType?: SeatType;
     } | null;
     requestRemoteVehicleToEnter(position: THREE.Vector3, wantsToDrive?: boolean): boolean;
     releaseRemoteVehicleSeat(claim: {

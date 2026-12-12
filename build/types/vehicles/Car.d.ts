@@ -7,6 +7,7 @@ export declare class Car extends Vehicle implements IControllable {
     drive: string;
     engineForce: number;
     maxSpeedScale: number;
+    controllerSteering: number;
     get speed(): number;
     private _speed;
     private steeringWheel;
