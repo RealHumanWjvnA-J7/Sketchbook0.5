@@ -55,6 +55,7 @@ export class LODManager implements IUpdatable
 
 		const worldPos = new THREE.Vector3();
 		const worldScale = new THREE.Vector3();
+		const geometryCenter = new THREE.Vector3();
 
 		this.world.graphicsWorld.traverse((object) =>
 		{
@@ -69,11 +70,34 @@ export class LODManager implements IUpdatable
 			let radius = 0;
 			try
 			{
-				mesh.getWorldPosition(worldPos);
+				mesh.updateWorldMatrix(true, false);
 				mesh.getWorldScale(worldScale);
-				distance = worldPos.distanceTo(cameraPosition);
 				const maxScale = Math.max(worldScale.x, worldScale.y, worldScale.z);
-				radius = this.getBoundingRadius(mesh) * maxScale;
+
+				// Large scene meshes often keep their object origin at (0,0,0)
+				// while their geometry lives far away. Measure distance from the
+				// geometry's bounding-sphere center so we don't cull whole islands.
+				if (mesh.geometry !== undefined && mesh.geometry !== null)
+				{
+					if (mesh.geometry.boundingSphere === null) mesh.geometry.computeBoundingSphere();
+					if (mesh.geometry.boundingSphere !== null)
+					{
+						geometryCenter.copy(mesh.geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
+						distance = geometryCenter.distanceTo(cameraPosition);
+						radius = mesh.geometry.boundingSphere.radius * maxScale;
+					}
+					else
+					{
+						mesh.getWorldPosition(worldPos);
+						distance = worldPos.distanceTo(cameraPosition);
+						radius = this.getBoundingRadius(mesh) * maxScale;
+					}
+				}
+				else
+				{
+					mesh.getWorldPosition(worldPos);
+					distance = worldPos.distanceTo(cameraPosition);
+				}
 			}
 			catch (e) { return; }
 

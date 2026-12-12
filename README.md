@@ -154,7 +154,7 @@ Still available under **Settings → Shadows**:
 - distance
 - light intensity
 
-`Light Leak Fix` is **OFF / MEDIUM / HIGH**. It reduces bias-driven light bleeding by tightening CSM margin and filtering, with stronger correction at HIGH. It is applied on top of the manual bias sliders.
+`Light Leak Fix` is **OFF / MEDIUM / HIGH**. It clamps bias-driven contact light bleeding without negative bias or frustum clipping: OFF uses raw sliders, MEDIUM caps normal bias/radius, HIGH removes normal bias and keeps a small positive bias. It is applied on top of the manual bias sliders.
 
 `Shadow_Distance` still refreshes CSM uniforms/frustums correctly. CSM frustum updates are skipped while shadows are disabled.
 

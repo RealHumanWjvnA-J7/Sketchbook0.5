@@ -901,8 +901,9 @@ export class World
 		const base = Number(this.params?.Shadow_Bias) || 0;
 		const level = this.getLightLeakLevel();
 		if (level === 0) return base;
-		if (level === 1) return Math.min(base, 0.00001) - 0.00002;
-		return Math.min(base, 0.000005) - 0.00005;
+		// Never go negative: negative bias can reintroduce shadow acne.
+		if (level === 1) return THREE.MathUtils.clamp(base, 0, 0.00002);
+		return THREE.MathUtils.clamp(base, 0, 0.00005);
 	}
 
 	private effectiveShadowNormalBias(): number
@@ -910,8 +911,9 @@ export class World
 		const base = Math.max(0, Number(this.params?.Shadow_Normal_Bias) || 0);
 		const level = this.getLightLeakLevel();
 		if (level === 0) return base;
-		if (level === 1) return Math.min(base, 0.01) + 0.008;
-		return Math.min(base, 0.006) + 0.018;
+		// Large normal bias detaches shadows and lets light bleed at contact points.
+		if (level === 1) return Math.min(base, 0.002);
+		return 0;
 	}
 
 	private effectiveShadowRadius(): number
@@ -919,8 +921,8 @@ export class World
 		const base = Math.max(0, Number(this.params?.Shadow_Radius) || 0);
 		const level = this.getLightLeakLevel();
 		if (level === 0) return base;
-		if (level === 1) return Math.min(base, 2);
-		return Math.min(base, 1);
+		if (level === 1) return Math.min(base, 1);
+		return Math.min(base, 0.5);
 	}
 
 	public setLightLeakFix(value: any): void
@@ -935,7 +937,9 @@ export class World
 
 		const csm = this.sky.csm;
 		const level = this.getLightLeakLevel();
-		csm.lightMargin = level === 2 ? 100 : level === 1 ? 150 : 200;
+		// Leave the CSM frustum alone; shrinking lightMargin clipped shadows and
+		// made leakage more visible in practice.
+		csm.lightMargin = 200;
 
 		const bias = this.effectiveShadowBias();
 		const normalBias = this.effectiveShadowNormalBias();
