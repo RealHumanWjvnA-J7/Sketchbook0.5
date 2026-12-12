@@ -23,6 +23,7 @@ import { Vehicle } from '../vehicles/Vehicle';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import { CapsuleCollider } from '../physics/colliders/CapsuleCollider';
 import { VehicleEntryInstance } from './VehicleEntryInstance';
+import { applyPlayerTexture } from './PlayerTexture';
 import { SeatType } from '../enums/SeatType';
 import { GroundImpactData } from './GroundImpactData';
 // Vehicle entry uses a scored door search instead of vehicle-origin matching.
@@ -100,6 +101,7 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		this.modelContainer.position.y = -0.56;
 		this.tiltContainer.add(this.modelContainer);
 		this.modelContainer.add(gltf.scene);
+		applyPlayerTexture(gltf.scene);
 
 		this.mixer = new THREE.AnimationMixer(gltf.scene);
 

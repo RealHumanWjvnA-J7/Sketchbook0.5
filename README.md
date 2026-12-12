@@ -19,7 +19,7 @@ npm run build
 
 Production files land in `build/`. `tools/run-webpack.js` handles webpack 4 + Node 17+ OpenSSL.
 
-`index.html` loads `build/assets/world.glb`. Original scene geometry, physics, scenario spawns, checkpoints, navigation, scale, and object size remain **unchanged at 1×**. `src/ts/world/ExpandedContent.ts` adds **three separate areas + scenarios** in empty space: **Expanded Playground**, **Expanded Hills**, and **Expanded Race**, with rendered obstacles, Cannon collision, player/vehicle spawns, connecting bridges, and a 32-checkpoint race path. Content expansion does **not** scale the existing map. Out-of-bounds limits are expanded only around added areas; render-LOD maximums allow finding the additional content.
+`index.html` loads `build/assets/world.glb`. Original scene geometry, physics, scenario spawns, checkpoints, navigation, scale, object size, scenario list, out-of-bounds limits, and render-distance limits are restored / unchanged.
 
 ## Play online from the web
 
@@ -123,6 +123,10 @@ Black / white / greyscale only. No shadows, bevels, gradients, or rounded corner
 Race HUD starts at 50% transparent and drops to 25% opacity at the 75% setting.
 
 Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greyscale graph.
+
+## Player texture
+
+`build/assets/texture.png` replaces the shared `boxman.glb` base-color texture for local, AI, and remote players. The original UVs, materials, skeleton, and animations are preserved; material tint is normalized to white, `flipY` is `false`, and `texture.png` is loaded with sRGB encoding.
 
 ## Controls
 

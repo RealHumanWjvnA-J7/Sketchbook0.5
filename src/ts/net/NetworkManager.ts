@@ -20,6 +20,7 @@ import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
 import { VehicleSeat } from '../vehicles/VehicleSeat';
 import { VehicleEntryInstance } from '../characters/VehicleEntryInstance';
+import { applyPlayerTexture } from '../characters/PlayerTexture';
 
 const remoteLoader = new GLTFLoader();
 
@@ -1369,6 +1370,7 @@ class RemotePlayer
 					child.receiveShadow = true;
 				}
 			});
+			applyPlayerTexture(scene);
 
 			this.modelRoot.add(scene);
 			this.mixer = new THREE.AnimationMixer(scene);

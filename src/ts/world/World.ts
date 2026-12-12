@@ -38,7 +38,6 @@ import { CarSpawner } from '../game/CarSpawner';
 import { LODManager } from '../game/LODManager';
 import { NetworkManager } from '../net/NetworkManager';
 import { MenuManager } from '../ui/MenuManager';
-import { addExpandedContent } from './ExpandedContent';
 
 function finiteVector(vector: any): boolean
 {
@@ -415,15 +414,12 @@ export class World
 	{
 		if (!finiteVector(position)) return true;
 
-		const insideOriginal = position.x > -211.882 && position.x < 211.882 &&
+		let inside = position.x > -211.882 && position.x < 211.882 &&
 					position.z > -169.098 && position.z < 153.232 &&
-					position.y > 0.107;
-		const insideAdded = position.x > -430 && position.x < 630 &&
-					position.z > -370 && position.z < 310 &&
 					position.y > 0.107;
 		let belowSeaLevel = position.y < 14.989;
 
-		return !(insideOriginal || insideAdded) && belowSeaLevel;
+		return !inside && belowSeaLevel;
 	}
 
 	public outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void
@@ -561,13 +557,6 @@ export class World
 
 	public loadScene(loadingManager: LoadingManager, gltf: any): void
 	{
-		// Add disjoint content in empty space. Original scene transforms, geometry,
-		// physics, scenarios, checkpoints, spawns, scale and navigation are untouched.
-		if (gltf.scene.userData.expandedContentAdded !== true)
-		{
-			addExpandedContent(gltf.scene);
-			gltf.scene.userData.expandedContentAdded = true;
-		}
 		gltf.scene.updateMatrixWorld(true);
 
 		gltf.scene.traverse((child) => {
@@ -874,7 +863,7 @@ export class World
 		worldFolder.add(this.params, 'Shadow_LOD_Distance', 20, 500);
 		worldFolder.add(this.params, 'Player_Vehicle_Collisions')
 			.onChange((value) => { scope.applyPlayerVehicleCollisions(value); });
-		worldFolder.add(this.params, 'Object_Render_Distance', 50, 5000);
+		worldFolder.add(this.params, 'Object_Render_Distance', 50, 1000);
 
 		// Settings — grouped by purpose
 		const settingsFolder = gui.addFolder('Settings');

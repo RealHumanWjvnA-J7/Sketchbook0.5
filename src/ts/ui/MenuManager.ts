@@ -302,7 +302,7 @@ export class MenuManager
 			// World
 			{ key: 'Time_Scale', label: 'Time Scale', section: 'World', min: 0, max: 1, step: 0.01, handler: (v) => this.world.setTimeScale(v) },
 			{ key: 'Object_LOD', label: 'Object LOD', section: 'World' },
-			{ key: 'Object_Render_Distance', label: 'Object Render Distance', section: 'World', min: 50, max: 5000, step: 10 },
+			{ key: 'Object_Render_Distance', label: 'Object Render Distance', section: 'World', min: 50, max: 1000, step: 10 },
 			{ key: 'Shadow_LOD', label: 'Shadow LOD', section: 'World' },
 			{ key: 'Shadow_LOD_Distance', label: 'Shadow LOD Distance', section: 'World', min: 20, max: 500, step: 10 },
 			{ key: 'Player_Vehicle_Collisions', label: 'Player / Vehicle Collisions', section: 'World', handler: (v) => this.world.applyPlayerVehicleCollisions(v) },
