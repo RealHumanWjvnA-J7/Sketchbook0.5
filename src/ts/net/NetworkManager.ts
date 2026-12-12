@@ -333,7 +333,9 @@ export class NetworkManager
 		this.publishPlayer();
 		this.publishVehicles();
 
-		this.voice.start();
+		this.voice.setMode(this.world.params?.Voice_Mode === 1 ? 'full' : 'proximity');
+		if (this.world.params?.Voice_Enabled === true) this.voice.start();
+		else this.voice.stop();
 		this.notice('Joined ' + lobby + '.');
 	}
 

@@ -296,8 +296,8 @@ export class MenuManager
 			{ key: 'Day_Night_Cycle', label: 'Day / Night', section: 'Display' },
 
 			// Controls
-			{ key: 'Pointer_Lock', label: 'Pointer Lock', section: 'Controls' },
-			{ key: 'Mouse_Sensitivity', label: 'Mouse Sensitivity', section: 'Controls', min: 0, max: 1, step: 0.01 },
+			{ key: 'Pointer_Lock', label: 'Pointer Lock', section: 'Controls', handler: (v) => this.world.inputManager?.setPointerLock(v) },
+			{ key: 'Mouse_Sensitivity', label: 'Mouse Sensitivity', section: 'Controls', min: 0, max: 1, step: 0.01, handler: (v) => this.world.cameraOperator?.setSensitivity(v, v * 0.8) },
 
 			// World
 			{ key: 'Time_Scale', label: 'Time Scale', section: 'World', min: 0, max: 1, step: 0.01, handler: (v) => this.world.setTimeScale(v) },
@@ -320,7 +320,7 @@ export class MenuManager
 
 			// Debug
 			{ key: 'Debug_Physics', label: 'Debug Physics', section: 'Debug', handler: (v) => this.world.setDebugPhysics(v) },
-			{ key: 'Debug_FPS', label: 'Debug FPS', section: 'Debug' },
+			{ key: 'Debug_FPS', label: 'Debug FPS', section: 'Debug', handler: (v) => this.world.setDebugFPS(v) },
 		];
 	}
 

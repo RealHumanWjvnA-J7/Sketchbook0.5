@@ -593,6 +593,12 @@ export class World
 		});
 	}
 
+	public setDebugFPS(enabled: boolean): void
+	{
+		this.params.Debug_FPS = enabled;
+		UIManager.setFPSVisible(enabled);
+	}
+
 	public applyPlayerVehicleCollisions(enabled?: boolean): void
 	{
 		if (enabled !== undefined) this.params.Player_Vehicle_Collisions = enabled;
@@ -760,13 +766,12 @@ export class World
 		]).onChange((value) => { scope.setLightLeakFix(value); });
 		displayFolder.add(this.params, 'Render_Scale', 0.5, 1).step(0.05).onChange((value) => { scope.setRenderScale(value); });
 		displayFolder.add(this.params, 'Low_Power_Mode').onChange((value) => { scope.setLowPowerMode(value); scope.gui?.save(); });
-		displayFolder.add(this.params, 'UI_Transparency', 0, 75);
+		displayFolder.add(this.params, 'UI_Transparency', 0, 75).onChange(() => { scope.menuManager?.applyTransparency(); });
 		displayFolder.add(this.params, 'FXAA');
 		displayFolder.add(this.params, 'VSync');
 		displayFolder.add(this.params, 'Bloom');
 		displayFolder.add(this.params, 'Bloom_Strength', 0, 0.45).step(0.01);
 		displayFolder.add(this.params, 'Shadows').onChange((enabled) => { scope.setShadowsEnabled(enabled); });
-		displayFolder.add(this.params, 'Day_Night_Cycle');
 		const shadowFolder = displayFolder.addFolder('Shadows');
 		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 12288).step(512).onChange((value) => { scope.setShadowMapSize(value); });
 		shadowFolder.add(this.params, 'Shadow_Bias', -0.001, 0.001).step(0.00001).onChange((value) => { scope.setShadowBias(value); });
@@ -781,19 +786,23 @@ export class World
 			.onChange((value) => { scope.cameraOperator.setSensitivity(value, value * 0.8); });
 
 		const chatFolder = settingsFolder.addFolder('Chat');
-		chatFolder.add(this.params, 'Chat_Enabled');
+		chatFolder.add(this.params, 'Chat_Enabled').onChange(() => { scope.menuManager?.applyChatVisibility(); });
 		chatFolder.add(this.params, 'Chat_Proximity_Radius', 5, 150);
 
 		const voiceFolder = settingsFolder.addFolder('Voice');
-		voiceFolder.add(this.params, 'Voice_Enabled');
-		voiceFolder.add(this.params, 'Push_To_Talk');
-		voiceFolder.add(this.params, 'Voice_Mode', 0, 1).step(1);
+		voiceFolder.add(this.params, 'Voice_Enabled').onChange((enabled) => {
+			if (!enabled) scope.networkManager?.voice.stop();
+			else if (scope.networkManager?.inMultiplayer) scope.networkManager.voice.start();
+		});
+		voiceFolder.add(this.params, 'Push_To_Talk').onChange((enabled) => { scope.networkManager?.voice.setPushToTalk(enabled); });
+		voiceFolder.add(this.params, 'Voice_Mode', 0, 1).step(1)
+			.onChange((value) => { scope.networkManager?.voice.setMode(value === 0 ? 'proximity' : 'full'); });
 		voiceFolder.add(this.params, 'Voice_Proximity_Radius', 5, 150);
 		voiceFolder.add(this.params, 'Voice_Volume', 0, 1);
 
 		const debugFolder = settingsFolder.addFolder('Debug');
 		debugFolder.add(this.params, 'Debug_Physics').onChange((enabled) => { scope.setDebugPhysics(enabled); });
-		debugFolder.add(this.params, 'Debug_FPS').onChange((enabled) => { UIManager.setFPSVisible(enabled); });
+		debugFolder.add(this.params, 'Debug_FPS').onChange((enabled) => { scope.setDebugFPS(enabled); });
 
 		settingsFolder.open();
 		displayFolder.open();

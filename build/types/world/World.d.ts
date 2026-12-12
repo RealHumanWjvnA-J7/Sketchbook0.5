@@ -94,6 +94,7 @@ export declare class World {
     restartScenario(): void;
     clearEntities(): void;
     setDebugPhysics(enabled: boolean): void;
+    setDebugFPS(enabled: boolean): void;
     applyPlayerVehicleCollisions(enabled?: boolean): void;
     toggleMenu(): void;
     setMenuVisible(visible: boolean): void;
