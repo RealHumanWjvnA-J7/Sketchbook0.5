@@ -6,5 +6,6 @@ export { Character } from './characters/Character';
 export { Vehicle } from './vehicles/Vehicle';
 export { Car } from './vehicles/Car';
 export { Truck } from './vehicles/Truck';
+export { Van } from './vehicles/Van';
 export { Airplane } from './vehicles/Airplane';
 export { Helicopter } from './vehicles/Helicopter';

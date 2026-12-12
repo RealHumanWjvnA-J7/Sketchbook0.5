@@ -29,6 +29,7 @@ export declare class MenuManager {
     private startMultiplayer;
     private buildSettings;
     private changeSetting;
+    applyChatVisibility(): void;
     applyTransparency(): void;
     private buildChat;
     private sendChat;

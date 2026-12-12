@@ -307,3 +307,8 @@ body.menu-open .car-spawner-hint {
 
 .push-to-talk:hover { border-color: #fff; }
 .push-to-talk.active { background: #fff; color: #000; }
+
+body.chat-disabled #chat-panel,
+body.menu-hidden #chat-panel {
+	display: none !important;
+}

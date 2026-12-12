@@ -5,14 +5,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { World } from '../world/World';
 import { Car } from '../vehicles/Car';
 import { Truck } from '../vehicles/Truck';
+import { Van } from '../vehicles/Van';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import * as Utils from '../core/FunctionLibrary';
 import { IUpdatable } from '../interfaces/IUpdatable';
 
-export type SpawnVehicleType = 'car' | 'truck';
+export type SpawnVehicleType = 'car' | 'truck' | 'van';
 
 /**
- * Car + truck spawner.
+ * Car + truck + van spawner.
  *
  * Press B (or the GUI button). An outline shows where a vehicle would spawn;
  * mouse aims; click on the canvas to place. Pointer lock is released.
@@ -112,10 +113,14 @@ export class CarSpawner implements IUpdatable
 		this.active = true;
 		this.outline.visible = true;
 
-		// Keep the existing car silhouette; show the truck's footprint for trucks.
+		// Keep the existing car silhouette; show larger vehicle footprints.
 		if (vehicleType === 'truck')
 		{
 			this.outline.scale.set(1.32 / 1.9, 1.1 / 1.2, 3.42 / 4.3);
+		}
+		else if (vehicleType === 'van')
+		{
+			this.outline.scale.set(1.32 / 1.9, 1.23 / 1.2, 3.12 / 4.3);
 		}
 		else
 		{
@@ -125,7 +130,7 @@ export class CarSpawner implements IUpdatable
 		if (this.hintElement !== null)
 		{
 			this.hintElement.style.display = 'block';
-			const vehicleName = vehicleType === 'truck' ? 'Truck' : 'Car';
+			const vehicleName = vehicleType === 'car' ? 'Car' : vehicleType === 'truck' ? 'Truck' : 'Van';
 			this.hintElement.textContent = vehicleName + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
 		}
 
@@ -204,7 +209,7 @@ export class CarSpawner implements IUpdatable
 
 		this.loader.load('build/assets/' + vehicleType + '.glb', (gltf: any) =>
 		{
-			const vehicle = vehicleType === 'truck' ? new Truck(gltf) : new Car(gltf);
+			const vehicle = vehicleType === 'truck' ? new Truck(gltf) : vehicleType === 'van' ? new Van(gltf) : new Car(gltf);
 			vehicle.spawnPoint = spawnPoint;
 			vehicle.userData.spawnedBy = spawnedBy;
 
@@ -227,7 +232,7 @@ export class CarSpawner implements IUpdatable
 			vehicle.collision.wakeUp();
 			this.world.add(vehicle);
 
-			const vehicleName = vehicleType === 'truck' ? 'Truck' : 'Car';
+			const vehicleName = vehicleType === 'car' ? 'Car' : vehicleType === 'truck' ? 'Truck' : 'Van';
 			this.world.console?.addMessage(vehicleName + ' spawned. Press F near a vehicle to enter · T resets flip.');
 		}, undefined, (error) =>
 		{

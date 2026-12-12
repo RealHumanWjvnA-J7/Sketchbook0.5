@@ -39,13 +39,19 @@ Hosting only:
 npm run deploy:firebase
 ```
 
-Expected URL:
+Expected hub URL:
 
 ```text
 https://realhumanname.web.app
 ```
 
-The Firebase project is `multiplayer-626a6`; `hosting.site` selects the `realhumanname` Hosting site. The original `https://multiplayer-626a6.web.app` site can remain deployed separately.
+Expected Sketchbook URL:
+
+```text
+https://realhumanname.web.app/projects/Sketchbook0.5/
+```
+
+The Firebase project is `multiplayer-626a6`; `hosting.site` selects the `realhumanname` Hosting site. `hosting.public` is `site`. Deploy preparation copies Sketchbook into `site/projects/Sketchbook0.5/`; the original `site/index.html` hub remains at the domain root. The original `https://multiplayer-626a6.web.app` site can remain deployed separately.
 
 ## Required before online works
 

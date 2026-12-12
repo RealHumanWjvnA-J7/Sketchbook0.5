@@ -1,8 +1,8 @@
 import { World } from '../world/World';
 import { IUpdatable } from '../interfaces/IUpdatable';
-export declare type SpawnVehicleType = 'car' | 'truck';
+export declare type SpawnVehicleType = 'car' | 'truck' | 'van';
 /**
- * Car + truck spawner.
+ * Car + truck + van spawner.
  *
  * Press B (or the GUI button). An outline shows where a vehicle would spawn;
  * mouse aims; click on the canvas to place. Pointer lock is released.

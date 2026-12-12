@@ -9,6 +9,7 @@ import { World } from '../world/World';
 import { Character } from '../characters/Character';
 import { Car } from '../vehicles/Car';
 import { Truck } from '../vehicles/Truck';
+import { Van } from '../vehicles/Van';
 import { SeatType } from '../enums/SeatType';
 import { CollisionGroups } from '../enums/CollisionGroups';
 import { firebaseConfig, firebaseConfigured } from './firebaseConfig';
@@ -585,7 +586,7 @@ export class NetworkManager
 		if (object === undefined)
 		{
 			const vehicleType = Number(data.type) || 2;
-			const vehicleModel = data.vehicleModel === 'truck' ? 'truck' : 'car';
+			const vehicleModel = data.vehicleModel === 'truck' || data.vehicleModel === 'van' ? data.vehicleModel : 'car';
 			object = makeRemoteVehicle(data.username || uid, vehicleType, key, vehicleModel);
 			this.remoteVehicles[key] = object;
 			this.world.graphicsWorld.add(object);
@@ -601,6 +602,10 @@ export class NetworkManager
 			else if (vehicleType === 2 && vehicleModel === 'truck')
 			{
 				halfX = 0.68; halfY = 0.52; halfZ = 1.71;
+			}
+			else if (vehicleType === 2 && vehicleModel === 'van')
+			{
+				halfX = 0.66; halfY = 0.55; halfZ = 1.55;
 			}
 
 			body.addShape(new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)));
@@ -809,16 +814,16 @@ export class NetworkManager
 		if (transfer === null || transfer === undefined) return;
 		if (transfer.lobby !== this.lobby || transfer.type !== 'car') return;
 
-		const isTruck = transfer.vehicleModel === 'truck';
-		remoteLoader.load(isTruck ? 'build/assets/truck.glb' : 'build/assets/car.glb', (gltf: any) =>
+		const vehicleModel = transfer.vehicleModel === 'truck' || transfer.vehicleModel === 'van' ? transfer.vehicleModel : 'car';
+		remoteLoader.load('build/assets/' + vehicleModel + '.glb', (gltf: any) =>
 		{
-			const car = isTruck ? new Truck(gltf) : new Car(gltf);
+			const car = vehicleModel === 'truck' ? new Truck(gltf) : vehicleModel === 'van' ? new Van(gltf) : new Car(gltf);
 			car.spawnPoint = null;
 			car.userData.spawnedBy = transfer.spawnedBy || transfer.originalOwner || this.uid;
 			car.userData.transferredSharedVehicle = true;
 			car.userData.claimedBy = this.uid;
 			car.userData.originalKey = transfer.key;
-			car.userData.vehicleModel = isTruck ? 'truck' : 'car';
+			car.userData.vehicleModel = vehicleModel;
 
 			const px = Number(transfer.x) || 0, py = Number(transfer.y) || 0, pz = Number(transfer.z) || 0;
 			const qx = Number(transfer.qx) || 0, qy = Number(transfer.qy) || 0, qz = Number(transfer.qz) || 0;
@@ -996,6 +1001,7 @@ function makeRemoteVehicle(name: string, vehicleType: number, key: string, vehic
 	if (vehicleType === 1) asset = 'airplane';
 	else if (vehicleType === 3) asset = 'heli';
 	else if (vehicleType === 2 && vehicleModel === 'truck') asset = 'truck';
+	else if (vehicleType === 2 && vehicleModel === 'van') asset = 'van';
 
 	remoteLoader.load('build/assets/' + asset + '.glb', (gltf: any) =>
 	{

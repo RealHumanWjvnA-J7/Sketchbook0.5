@@ -7,7 +7,7 @@
   },
   "hosting": {
     "site": "realhumanname",
-    "public": ".",
+    "public": "site",
     "ignore": [
       ".git/*",
       ".git/**",
@@ -27,8 +27,8 @@
     ],
     "rewrites": [
       {
-        "source": "**",
-        "destination": "/index.html"
+        "source": "/projects/Sketchbook0.5/**",
+        "destination": "/projects/Sketchbook0.5/index.html"
       }
     ]
   },

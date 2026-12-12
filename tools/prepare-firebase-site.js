@@ -1,0 +1,28 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const root = path.resolve(__dirname, '..');
+const siteRoot = path.join(root, 'site');
+const projectName = 'Sketchbook0.5';
+const projectRoot = path.join(siteRoot, 'projects', projectName);
+
+// Build the static Sketchbook app beneath the hub's /projects/Sketchbook0.5/ path.
+fs.rmSync(projectRoot, { recursive: true, force: true });
+fs.mkdirSync(path.join(projectRoot, 'build'), { recursive: true });
+fs.mkdirSync(path.join(projectRoot, 'build', 'assets'), { recursive: true });
+
+fs.copyFileSync(path.join(root, 'index.html'), path.join(projectRoot, 'index.html'));
+fs.copyFileSync(path.join(root, 'favicon.ico'), path.join(projectRoot, 'favicon.ico'));
+fs.copyFileSync(
+	path.join(root, 'build', 'sketchbook.min.js'),
+	path.join(projectRoot, 'build', 'sketchbook.min.js')
+);
+fs.cpSync(
+	path.join(root, 'build', 'assets'),
+	path.join(projectRoot, 'build', 'assets'),
+	{ recursive: true }
+);
+
+console.log('Prepared Firebase site at ' + path.relative(root, projectRoot));

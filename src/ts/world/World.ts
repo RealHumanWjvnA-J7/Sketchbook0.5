@@ -155,7 +155,7 @@ export class World
 			new THREE.Vector2( window.innerWidth, window.innerHeight ),
 			0.25,	// strength
 			0.4,	// radius
-			0.85	// threshold
+			0.4	// threshold
 		);
 		bloomPass.enabled = false;
 
@@ -589,6 +589,8 @@ export class World
 
 		const consoleEl = document.getElementById('console');
 		if (consoleEl !== null) consoleEl.style.display = visible ? 'flex' : 'none';
+
+		document.body.classList.toggle('menu-hidden', !visible);
 	}
 
 	public updateControls(controls: any): void
@@ -687,10 +689,12 @@ export class World
 		let spawnFolder = gui.addFolder('Spawn');
 		const spawnActions = {
 			'Spawn car': () => { scope.carSpawner?.start('car'); },
-			'Spawn truck': () => { scope.carSpawner?.start('truck'); }
+			'Spawn truck': () => { scope.carSpawner?.start('truck'); },
+			'Spawn van': () => { scope.carSpawner?.start('van'); }
 		};
 		spawnFolder.add(spawnActions, 'Spawn car');
 		spawnFolder.add(spawnActions, 'Spawn truck');
+		spawnFolder.add(spawnActions, 'Spawn van');
 		spawnFolder.open();
 
 		// World

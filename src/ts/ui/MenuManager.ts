@@ -71,6 +71,7 @@ export class MenuManager
 		network.onNotice.push((msg) => this.setStatus(msg));
 
 		this.applyTransparency();
+		this.applyChatVisibility();
 		this.showMainMenu();
 	}
 
@@ -289,6 +290,12 @@ export class MenuManager
 		if (setting.key === 'Voice_Enabled' && value && this.network.inMultiplayer) this.network.voice.start();
 		this.world.gui?.save();
 		this.applyTransparency();
+		this.applyChatVisibility();
+	}
+
+	public applyChatVisibility(): void
+	{
+		document.body.classList.toggle('chat-disabled', this.world.params.Chat_Enabled === false);
 	}
 
 	public applyTransparency(): void

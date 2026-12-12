@@ -96,7 +96,7 @@ export class Character extends THREE.Object3D implements IWorldEntity
 
 		// Model container is used to reliably ground the character, as animation can alter the position of the model itself
 		this.modelContainer = new THREE.Group();
-		this.modelContainer.position.y = -0.57;
+		this.modelContainer.position.y = -0.56;
 		this.tiltContainer.add(this.modelContainer);
 		this.modelContainer.add(gltf.scene);
 
