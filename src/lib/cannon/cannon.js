@@ -465,6 +465,9 @@ function ArrayCollisionMatrix() {
      * @type {Array}
      */
     this.matrix = [];
+
+    // Sketchbook: indices set to 1 since the last reset, so reset() is O(contacts), not O(bodies^2)
+    this.touched = [];
 }
 
 /**
@@ -500,7 +503,15 @@ ArrayCollisionMatrix.prototype.set = function(i, j, value) {
         j = i;
         i = temp;
     }
-    this.matrix[(i*(i + 1)>>1) + j-1] = value ? 1 : 0;
+    var index = (i*(i + 1)>>1) + j-1;
+    if (value) {
+        if (this.matrix[index] !== 1) {
+            this.matrix[index] = 1;
+            this.touched.push(index);
+        }
+    } else {
+        this.matrix[index] = 0;
+    }
 };
 
 /**
@@ -508,9 +519,11 @@ ArrayCollisionMatrix.prototype.set = function(i, j, value) {
  * @method reset
  */
 ArrayCollisionMatrix.prototype.reset = function() {
-    for (var i=0, l=this.matrix.length; i!==l; i++) {
-        this.matrix[i]=0;
+    var matrix = this.matrix, touched = this.touched;
+    for (var i=0, l=touched.length; i!==l; i++) {
+        matrix[touched[i]] = 0;
     }
+    touched.length = 0;
 };
 
 /**
@@ -11403,6 +11416,7 @@ OctreeNode.prototype.subdivide = function() {
  * @param  {array} result
  * @return {array} The "result" object
  */
+var octreeQueryQueue = [];
 OctreeNode.prototype.aabbQuery = function(aabb, result) {
 
     var nodeData = this.data;
@@ -11424,13 +11438,18 @@ OctreeNode.prototype.aabbQuery = function(aabb, result) {
     //     children[i].aabbQuery(aabb, result);
     // }
 
-    var queue = [this];
+    // Sketchbook: only descend into nodes that overlap the query. Every child box lies
+    // inside its parent, so a node that misses the query cannot hold any hits. (The
+    // original walked every node of the tree on every query.)
+    var queue = octreeQueryQueue;
+    queue.length = 0;
+    queue.push(this);
     while (queue.length) {
         var node = queue.pop();
         if (node.aabb.overlaps(aabb)){
             Array.prototype.push.apply(result, node.data);
+            Array.prototype.push.apply(queue, node.children);
         }
-        Array.prototype.push.apply(queue, node.children);
     }
 
     return result;

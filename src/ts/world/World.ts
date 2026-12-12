@@ -217,6 +217,9 @@ export class World
 		this.physicsWorld = new CANNON.World();
 		this.physicsWorld.gravity.set(0, -9.81, 0);
 		this.physicsWorld.broadphase = new CANNON.SAPBroadphase(this.physicsWorld);
+		// Pair bodies by their bounding boxes, not bounding spheres: a long, flat collider
+		// (road, terrain, bridge) has a huge sphere but a thin box.
+		this.physicsWorld.broadphase.useBoundingBoxes = true;
 		this.physicsWorld.solver.iterations = 20;
 		this.physicsWorld.allowSleep = true;
 
@@ -610,7 +613,7 @@ export class World
 							else if (child.userData.type === 'trimesh')
 							{
 								let phys = new TrimeshCollider(child, {});
-								this.physicsWorld.addBody(phys.body);
+								phys.bodies.forEach((body) => this.physicsWorld.addBody(body));
 							}
 
 							child.visible = false;
