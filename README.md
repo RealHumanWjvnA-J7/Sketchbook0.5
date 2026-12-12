@@ -128,6 +128,38 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 
 `build/assets/texture.png` replaces the shared `boxman.glb` base-color texture for local, AI, and remote players. The original UVs, materials, skeleton, and animations are preserved; material tint is normalized to white, `flipY` is `false`, and `texture.png` is loaded with sRGB encoding.
 
+## Xbox controller
+
+**Xbox Series X/S, Xbox One, Xbox 360, Xbox Wireless, and standard XInput controllers** are supported through the browser Gamepad API. Connect before or after launching; hot-plug and disconnect release held actions. Keyboard + mouse remain fully usable and OR with controller-held controls. **Settings → Controls** has Controller Enabled, Deadzone, Sensitivity, and Invert Y. No controller remapping file or server setup is needed.
+
+### Gameplay
+
+| Controller | On foot | In car | In aircraft / helicopter |
+| --- | --- | --- | --- |
+| Left stick | Move | Steer | Pitch + roll |
+| Right stick | Camera | Camera | Camera; LB/RB + D-pad provide aircraft yaw |
+| RT / RB | — / sprint with RB | Accelerate | RT accelerate / ascend; RB can yaw in aircraft |
+| LT | — | Reverse | Brake / reverse; LT + A descend in helicopter; LT brake in aircraft |
+| A | Jump | Handbrake / brake | Brake; A + LT descend in helicopter |
+| X | Enter driver | Exit | Exit |
+| B | Enter passenger | Switch free seat | Switch free seat |
+| Y | — | Reset flip | — |
+| LS click | Sprint | Brake | Wheel brake in aircraft; fast in free camera |
+| LS click in car | — | Emergency brake | — |
+| RS click | — | First-person toggle | First-person toggle |
+| LB | Push-to-talk | Push-to-talk | Push-to-talk |
+| View | Spawn chooser | Spawn chooser | Spawn chooser |
+| Menu | Main menu | Main menu | Main menu |
+| Guide / Xbox button | Main menu | Main menu | Main menu |
+| Share (Series X/S when exposed) | Chat | Chat | Chat |
+| D-pad + left stick | Steer / move where supported | Steer | Pitch / roll + yaw where supported |
+
+**Aircraft detail:** airplane throttle uses RT; brake uses LT/A. Helicopter ascend uses RT; descend uses LT/A or A+LT. In-car left-stick-click braking is merged with A. Controller steering includes deadzone, curved response, disconnected-pad release, context-sensitive driving, and independent voice push-to-talk.
+
+### Menu
+
+D-pad + left stick navigate; **A** activate; **B** Back; **Y** Settings; **Menu** or **Guide** hide; **View** Main; **Share** toggle chat when exposed. Slider left/right adjusts; select left/right changes; checkbox A toggles. A on-screen keyboard for chat/user-name fields is not added; keyboard remains available.
+
 ## Controls
 
 | Key | Action |

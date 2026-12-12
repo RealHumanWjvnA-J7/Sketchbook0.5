@@ -429,6 +429,21 @@ export class NetworkManager
 		{
 			this.remotePlayers[uid].update(timeStep);
 		}
+
+		const safeTimeStep = isFinite(timeStep) ? Math.max(0, Math.min(timeStep, .1)) : 0;
+		if (safeTimeStep > 0)
+		{
+			const t = 1 - Math.exp(-safeTimeStep * 24);
+			for (const key in this.remoteVehicles)
+			{
+				if (!this.remoteVehicles.hasOwnProperty(key)) continue;
+				const object = this.remoteVehicles[key];
+				const targetPosition = object.userData.remoteTargetPosition as THREE.Vector3;
+				const targetQuaternion = object.userData.remoteTargetQuaternion as THREE.Quaternion;
+				if (targetPosition !== undefined) object.position.lerp(targetPosition, t);
+				if (targetQuaternion !== undefined) object.quaternion.slerp(targetQuaternion, t).normalize();
+			}
+		}
 	}
 
 	public getLobbyCounts(): { [lobby: string]: number }
@@ -485,9 +500,35 @@ export class NetworkManager
 		const pos = new THREE.Vector3();
 		character.getWorldPosition(pos);
 
-		const inVehicle = character.controlledObject !== undefined && character.controlledObject !== null;
-		const orientation = character.orientation;
-		const rotation = orientation.lengthSq() > 0.001 ? Math.atan2(orientation.x, orientation.z) : 0;
+		const occupyingSeat = character.occupyingSeat;
+		const inVehicle = occupyingSeat !== null && occupyingSeat !== undefined;
+		let vehicleOwnerUid = '';
+		let vehicleKey = '';
+		let seatName = '';
+		if (inVehicle)
+		{
+			const vehicle = occupyingSeat.vehicle as any;
+			const remoteClaim = occupyingSeat.remoteClaim;
+			vehicleOwnerUid = remoteClaim?.ownerUid || vehicle?.userData?.vehicleOwnerUid || this.uid;
+			vehicleKey = remoteClaim?.vehicleKey || vehicle?.userData?.publishedKey || vehicle?.userData?.originalKey || '';
+			seatName = remoteClaim?.seatName || occupyingSeat.seatPointObject?.name || '';
+		}
+
+		let rotation = 0;
+		if (inVehicle)
+		{
+			const vehicle = occupyingSeat.vehicle as any;
+			if (vehicle?.quaternion !== undefined)
+			{
+				const euler = new THREE.Euler().setFromQuaternion(vehicle.quaternion, 'YXZ');
+				rotation = euler.y;
+			}
+		}
+		else
+		{
+			const orientation = character.orientation;
+			rotation = orientation.lengthSq() > 0.001 ? Math.atan2(orientation.x, orientation.z) : 0;
+		}
 		const animation = character.currentAnimationName || (inVehicle ? 'driving' : 'idle');
 
 		this.trackSend(this.playerRef.update({
@@ -499,6 +540,9 @@ export class NetworkManager
 			rotation: rotation,
 			animation: animation,
 			inVehicle: inVehicle,
+			vehicleOwnerUid: vehicleOwnerUid,
+			vehicleKey: vehicleKey,
+			seatName: seatName,
 			seen: firebase.database.ServerValue.TIMESTAMP,
 		}));
 	}
@@ -662,7 +706,8 @@ export class NetworkManager
 
 		const key = uid + '_' + vehicleKey;
 		let object = this.remoteVehicles[key];
-		if (object === undefined)
+		const isNewVehicle = object === undefined;
+		if (isNewVehicle)
 		{
 			const vehicleType = Number(data.type) || 2;
 			const vehicleModel = normalizeVehicleModel(data.vehicleModel);
@@ -710,9 +755,18 @@ export class NetworkManager
 		const qw = data.qw === undefined ? 1 : finiteNumber(data.qw, 1);
 		const quaternionLengthSq = qx * qx + qy * qy + qz * qz + qw * qw;
 
-		object.position.set(px, py, pz);
-		if (quaternionLengthSq > 0.000001 && isFinite(quaternionLengthSq)) object.quaternion.set(qx, qy, qz, qw).normalize();
-		else object.quaternion.set(0, 0, 0, 1);
+		if (object.userData.remoteTargetPosition === undefined) object.userData.remoteTargetPosition = new THREE.Vector3();
+		if (object.userData.remoteTargetQuaternion === undefined) object.userData.remoteTargetQuaternion = new THREE.Quaternion();
+		const targetPosition = object.userData.remoteTargetPosition as THREE.Vector3;
+		const targetQuaternion = object.userData.remoteTargetQuaternion as THREE.Quaternion;
+		targetPosition.set(px, py, pz);
+		if (quaternionLengthSq > 0.000001 && isFinite(quaternionLengthSq)) targetQuaternion.set(qx, qy, qz, qw).normalize();
+		else targetQuaternion.set(0, 0, 0, 1);
+
+		if (isNewVehicle)
+		{
+			object.position.copy(targetPosition); object.quaternion.copy(targetQuaternion);
+		}
 		this.noteReceive(data.seen);
 		syncRemoteWheels(object, data.wheels);
 
@@ -785,9 +839,29 @@ export class NetworkManager
 
 		this.noteReceive(data.seen);
 
-		remote.setTargetPose(new THREE.Vector3(px, py, pz), rotationY);
-		remote.play(data.animation || 'idle');
-		remote.setInVehicle(data.inVehicle === true);
+		const inVehicle = data.inVehicle === true;
+		const position = new THREE.Vector3(px, py, pz);
+		remote.play(data.animation || (inVehicle ? 'driving' : 'idle'));
+		remote.setInVehicle(inVehicle);
+		if (inVehicle)
+		{
+			const vehicleOwnerUid = typeof data.vehicleOwnerUid === 'string' ? data.vehicleOwnerUid : '';
+			const vehicleKey = typeof data.vehicleKey === 'string' ? data.vehicleKey : '';
+			const seatName = typeof data.seatName === 'string' ? data.seatName : '';
+			const remoteVehicle = this.remoteVehicles[vehicleOwnerUid + '_' + vehicleKey];
+			const seatPointObject = remoteVehicle !== undefined && seatName !== '' ? remoteVehicle.getObjectByName(seatName) : null;
+			if (remoteVehicle !== undefined && seatPointObject !== null && seatPointObject !== undefined)
+			{
+				remote.attachToSeat(remoteVehicle, seatPointObject);
+			}
+			else
+			{
+				// Keep a correctly seated player from flashing through a fallen /
+				// overlapping pose while its shared vehicle + seat stream in.
+				remote.object.visible = false;
+			}
+		}
+		else remote.detachFromVehicle(this.world.graphicsWorld, position, rotationY);
 
 		const body = this.remotePlayerBodies[uid];
 		if (body !== undefined)
@@ -1343,6 +1417,7 @@ class RemotePlayer
 	private targetPosition: THREE.Vector3 = new THREE.Vector3();
 	private targetRotationY: number = 0;
 	private poseInitialized: boolean = false;
+	private attachedToSeat: boolean = false;
 
 	constructor(name: string)
 	{
@@ -1407,8 +1482,52 @@ class RemotePlayer
 		this.object.visible = true;
 	}
 
+	public attachToSeat(vehicleRoot: THREE.Object3D, seatPointObject: THREE.Object3D): void
+	{
+		vehicleRoot.updateMatrixWorld(true);
+		let localPosition: THREE.Vector3;
+		let localQuaternion: THREE.Quaternion;
+		if (seatPointObject.parent === vehicleRoot)
+		{
+			// Original local `EnteringVehicle` uses seat-local transforms.
+			localPosition = seatPointObject.position.clone();
+			localQuaternion = seatPointObject.quaternion.clone();
+		}
+		else
+		{
+			const seatWorldPosition = new THREE.Vector3();
+			const seatWorldQuaternion = new THREE.Quaternion();
+			seatPointObject.updateMatrix(); seatPointObject.updateMatrixWorld(true);
+			seatPointObject.getWorldPosition(seatWorldPosition); seatPointObject.getWorldQuaternion(seatWorldQuaternion);
+			localPosition = vehicleRoot.worldToLocal(seatWorldPosition.clone());
+			const vehicleWorldQuaternion = new THREE.Quaternion();
+			vehicleRoot.getWorldQuaternion(vehicleWorldQuaternion);
+			localQuaternion = vehicleWorldQuaternion.clone().inverse().multiply(seatWorldQuaternion);
+		}
+
+		vehicleRoot.attach(this.object);
+		this.object.position.copy(localPosition); this.object.position.y += .6;	// match local EnteringVehicle seat offset
+		this.object.quaternion.copy(localQuaternion);
+		this.object.visible = true;
+		this.attachedToSeat = true;
+		this.poseInitialized = true;
+	}
+
+	public detachFromVehicle(sceneRoot: THREE.Object3D, position: THREE.Vector3, rotationY: number): void
+	{
+		if (this.attachedToSeat) sceneRoot.attach(this.object);
+		this.attachedToSeat = false;
+		this.object.position.copy(position);
+		this.object.rotation.set(0, rotationY, 0);
+		this.object.visible = true;
+		this.poseInitialized = true;
+		this.targetPosition.copy(position);
+		this.targetRotationY = rotationY;
+	}
+
 	public setTargetPose(position: THREE.Vector3, rotationY: number): void
 	{
+		if (this.attachedToSeat) return;
 		if (!this.poseInitialized)
 		{
 			this.object.position.copy(position);
@@ -1423,6 +1542,7 @@ class RemotePlayer
 	{
 		if (this.mixer !== null) this.mixer.update(timeStep);
 
+		if (this.attachedToSeat) return;
 		if (this.poseInitialized)
 		{
 			const t = 1 - Math.exp(-Math.max(0, timeStep) * 18);

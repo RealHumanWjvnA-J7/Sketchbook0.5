@@ -2,6 +2,7 @@ import { World } from '../world/World';
 import { IInputReceiver } from '../interfaces/IInputReceiver';
 import { EntityType } from '../enums/EntityType';
 import { IUpdatable } from '../interfaces/IUpdatable';
+import { GamepadManager } from './GamepadManager';
 
 export class InputManager implements IUpdatable
 {
@@ -20,6 +21,9 @@ export class InputManager implements IUpdatable
 	public boundOnPointerlockError: (evt: any) => void;
 	public boundOnKeyDown: (evt: any) => void;
 	public boundOnKeyUp: (evt: any) => void;
+	public gamepadManager: GamepadManager;
+
+	private keyboardPressedCodes: { [code: string]: boolean } = {};
 	
 	constructor(world: World, domElement: HTMLElement)
 	{
@@ -52,6 +56,9 @@ export class InputManager implements IUpdatable
 		document.addEventListener('keydown', this.boundOnKeyDown, false);
 		document.addEventListener('keyup', this.boundOnKeyUp, false);
 
+		// Xbox Series X/S, Xbox One, Xbox 360 + standard XInput controllers.
+		this.gamepadManager = new GamepadManager(this);
+
 		world.registerUpdatable(this);
 	}
 
@@ -62,6 +69,7 @@ export class InputManager implements IUpdatable
 			this.setInputReceiver(this.world.cameraOperator);
 		}
 
+		this.gamepadManager?.update(unscaledTimeStep);
 		this.inputReceiver?.inputReceiverUpdate(unscaledTimeStep);
 	}
 
@@ -145,6 +153,7 @@ export class InputManager implements IUpdatable
 
 	public onKeyDown(event: KeyboardEvent): void
 	{
+		if (event.code !== undefined) this.keyboardPressedCodes[event.code] = true;
 		if (this.isUiInputBlocked(event)) return;
 
 		if (this.inputReceiver !== undefined)
@@ -155,12 +164,21 @@ export class InputManager implements IUpdatable
 
 	public onKeyUp(event: KeyboardEvent): void
 	{
+		if (event.code !== undefined) delete this.keyboardPressedCodes[event.code];
 		if (this.isUiInputBlocked(event)) return;
 
 		if (this.inputReceiver !== undefined)
 		{
+			// Controller + keyboard share KeyBinding; releasing keyboard must not
+			// clear an action still held on the gamepad.
+			if (this.gamepadManager?.isControllerPressingCode(event.code, this.inputReceiver)) return;
 			this.inputReceiver.handleKeyboardEvent(event, event.code, false);
 		}
+	}
+
+	public isKeyboardPressed(code: string): boolean
+	{
+		return this.keyboardPressedCodes[code] === true;
 	}
 
 	/**
@@ -198,10 +216,8 @@ export class InputManager implements IUpdatable
 		if (typeof receiver.resetControls === 'function')
 		{
 			receiver.resetControls();
-			return;
 		}
-
-		if (receiver.actions !== undefined)
+		else if (receiver.actions !== undefined)
 		{
 			for (const action in receiver.actions)
 			{
@@ -213,5 +229,8 @@ export class InputManager implements IUpdatable
 				}
 			}
 		}
+
+		this.keyboardPressedCodes = {};
+		this.gamepadManager?.releaseHeldActions();
 	}
 }

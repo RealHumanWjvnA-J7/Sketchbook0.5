@@ -298,6 +298,10 @@ export class MenuManager
 			// Controls
 			{ key: 'Pointer_Lock', label: 'Pointer Lock', section: 'Controls', handler: (v) => this.world.inputManager?.setPointerLock(v) },
 			{ key: 'Mouse_Sensitivity', label: 'Mouse Sensitivity', section: 'Controls', min: 0, max: 1, step: 0.01, handler: (v) => this.world.cameraOperator?.setSensitivity(v, v * 0.8) },
+			{ key: 'Controller_Enabled', label: 'Xbox / Gamepad Controller', section: 'Controls' },
+			{ key: 'Controller_Deadzone', label: 'Controller Deadzone', section: 'Controls', min: 0, max: 0.45, step: 0.01 },
+			{ key: 'Controller_Sensitivity', label: 'Controller Sensitivity', section: 'Controls', min: 0.1, max: 3, step: 0.05 },
+			{ key: 'Controller_Invert_Y', label: 'Controller Invert Y', section: 'Controls' },
 
 			// World
 			{ key: 'Time_Scale', label: 'Time Scale', section: 'World', min: 0, max: 1, step: 0.01, handler: (v) => this.world.setTimeScale(v) },

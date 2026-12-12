@@ -778,6 +778,10 @@ export class World
 		this.params = {
 			Pointer_Lock: true,
 			Mouse_Sensitivity: 0.3,
+			Controller_Enabled: true,
+			Controller_Deadzone: 0.15,
+			Controller_Sensitivity: 1,
+			Controller_Invert_Y: false,
 			Time_Scale: 1,
 			Shadows: true,
 			Shadow_Map_Size: 2048,
@@ -894,6 +898,10 @@ export class World
 		controlsFolder.add(this.params, 'Pointer_Lock').onChange((enabled) => { scope.inputManager.setPointerLock(enabled); });
 		controlsFolder.add(this.params, 'Mouse_Sensitivity', 0, 1)
 			.onChange((value) => { scope.cameraOperator.setSensitivity(value, value * 0.8); });
+		controlsFolder.add(this.params, 'Controller_Enabled');
+		controlsFolder.add(this.params, 'Controller_Deadzone', 0, .45).step(.01);
+		controlsFolder.add(this.params, 'Controller_Sensitivity', .1, 3).step(.05);
+		controlsFolder.add(this.params, 'Controller_Invert_Y');
 
 		const chatFolder = settingsFolder.addFolder('Chat');
 		chatFolder.add(this.params, 'Chat_Enabled').onChange(() => { scope.menuManager?.applyChatVisibility(); });

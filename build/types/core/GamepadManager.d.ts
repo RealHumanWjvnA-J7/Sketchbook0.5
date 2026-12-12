@@ -1,0 +1,45 @@
+import { InputManager } from './InputManager';
+/** Xbox Series X/S, Xbox One, Xbox 360 + standard XInput controller support. */
+export declare class GamepadManager {
+    inputManager: InputManager;
+    private previousButtons;
+    private previousAxes;
+    private heldActions;
+    private activePadIndex;
+    private activePadId;
+    private voiceActive;
+    private mouseEvent;
+    constructor(inputManager: InputManager);
+    update(timeStep: number): void;
+    isButtonPressed(gamepad: Gamepad, index: number): boolean;
+    isXboxGamepad(gamepad: Gamepad): boolean;
+    getConnectedGamepads(): string[];
+    releaseHeldActions(): void;
+    releaseControllerActions(): void;
+    isControllerPressingCode(code: string, receiver: any): boolean;
+    private findGamepad;
+    private mapGameplay;
+    private syncHeldActions;
+    private releaseControllerAction;
+    private containsAction;
+    private callTrigger;
+    private getBinding;
+    private handleMenu;
+    private activateFocused;
+    private menuBack;
+    private moveFocus;
+    private menuLeft;
+    private menuRight;
+    private adjustFocusedOrMove;
+    private focusFirstMenuControl;
+    private focusableControls;
+    private startVoice;
+    private releaseVoice;
+    private clearPad;
+    private clearPadState;
+    private announce;
+    private deadzone;
+    private controllerSensitivity;
+    private axis;
+    private trigger;
+}

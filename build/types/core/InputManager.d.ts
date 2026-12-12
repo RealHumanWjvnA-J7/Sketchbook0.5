@@ -1,6 +1,7 @@
 import { World } from '../world/World';
 import { IInputReceiver } from '../interfaces/IInputReceiver';
 import { IUpdatable } from '../interfaces/IUpdatable';
+import { GamepadManager } from './GamepadManager';
 export declare class InputManager implements IUpdatable {
     updateOrder: number;
     world: World;
@@ -15,6 +16,8 @@ export declare class InputManager implements IUpdatable {
     boundOnPointerlockError: (evt: any) => void;
     boundOnKeyDown: (evt: any) => void;
     boundOnKeyUp: (evt: any) => void;
+    gamepadManager: GamepadManager;
+    private keyboardPressedCodes;
     constructor(world: World, domElement: HTMLElement);
     update(timestep: number, unscaledTimeStep: number): void;
     setInputReceiver(receiver: IInputReceiver): void;
@@ -26,6 +29,7 @@ export declare class InputManager implements IUpdatable {
     onMouseUp(event: MouseEvent): void;
     onKeyDown(event: KeyboardEvent): void;
     onKeyUp(event: KeyboardEvent): void;
+    isKeyboardPressed(code: string): boolean;
     /**
      * True when the world should ignore this event: main menu is open,
      * or the event came from a text field / UI control.
