@@ -114,6 +114,12 @@ export class World
 	private frameChannel: MessageChannel = null;
 	private shadowLastUpdate: number = 0;
 	private lowPowerSnapshot: any = null;
+	private dynamicResolutionScale: number = 1;
+	private dynamicResolutionFrames: number = 0;
+	private dynamicResolutionElapsed: number = 0;
+	private dynamicResolutionGoodSeconds: number = 0;
+	private dynamicResolutionCheck: { scale: number, fps: number } = null;
+	private dynamicResolutionCooldown: number = 0;
 
 	constructor(worldScenePath?: any)
 	{
@@ -170,7 +176,9 @@ export class World
 			scope.renderer.setPixelRatio(renderPixelRatio);
 			scope.renderer.setSize(window.innerWidth, window.innerHeight);
 			fxaaPass.uniforms['resolution'].value.set(1 / (window.innerWidth * renderPixelRatio), 1 / (window.innerHeight * renderPixelRatio));
-			scope.composer.setSize(window.innerWidth * renderPixelRatio, window.innerHeight * renderPixelRatio);
+			// EffectComposer multiplies by its own pixel ratio: pass CSS pixels, not device pixels
+			scope.composer.setPixelRatio(renderPixelRatio);
+			scope.composer.setSize(window.innerWidth, window.innerHeight);
 		}
 		window.addEventListener('resize', onWindowResize, false);
 
@@ -457,6 +465,7 @@ export class World
 
 		// Logic
 		world.update(timeStep, unscaledTimeStep);
+		this.updateDynamicResolution(unscaledTimeStep);
 
 		// Measuring logic time
 		this.logicDelta = this.clock.getDelta();
@@ -798,6 +807,7 @@ export class World
 			Object_Render_Distance: 300,
 			Render_Scale: 1,
 			Low_Power_Mode: false,
+			Dynamic_Resolution: true,
 			FXAA: true,
 			VSync: true,
 			Bloom: false,
@@ -820,6 +830,9 @@ export class World
 
 		const gui = new SketchbookGUI();
 		this.gui = gui;
+
+		// First run (nothing saved yet): start Chromebooks / weak GPUs in low-power mode
+		if (!('Low_Power_Mode' in gui.savedSettings)) this.params.Low_Power_Mode = this.detectLowPowerDevice();
 
 		// Scenario
 		this.scenarioGUIFolder = gui.addFolder('Scenarios');
@@ -880,6 +893,7 @@ export class World
 		]).onChange((value) => { scope.setLightLeakFix(value); });
 		displayFolder.add(this.params, 'Render_Scale', 0.5, 1).step(0.05).onChange((value) => { scope.setRenderScale(value); });
 		displayFolder.add(this.params, 'Low_Power_Mode').onChange((value) => { scope.setLowPowerMode(value); scope.gui?.save(); });
+		displayFolder.add(this.params, 'Dynamic_Resolution').onChange(() => { scope.updateDynamicResolution(0); scope.gui?.save(); });
 		displayFolder.add(this.params, 'UI_Transparency', 0, 75).onChange(() => { scope.menuManager?.applyTransparency(); });
 		displayFolder.add(this.params, 'FXAA');
 		displayFolder.add(this.params, 'VSync');
@@ -926,6 +940,10 @@ export class World
 		displayFolder.open();
 
 		gui.open();
+
+		// ?quality=low / ?quality=high in the URL forces low-power mode on / off
+		const quality = /[?&]quality=(low|high)/i.exec(window.location.search);
+		if (quality !== null) this.params.Low_Power_Mode = quality[1].toLowerCase() === 'low';
 	}
 
 	// ------------------------------------------------------------------
@@ -1122,9 +1140,11 @@ export class World
 
 	public getRenderPixelRatio(): number
 	{
-		const dpr = Number(window.devicePixelRatio) || 1;
+		let dpr = Number(window.devicePixelRatio) || 1;
+		// HiDPI laptop / Chromebook screens (1.25-2x) cost 1.5-4x the pixels: cap them in low-power mode
+		if (this.params?.Low_Power_Mode === true) dpr = Math.min(dpr, 1);
 		const scale = THREE.MathUtils.clamp(Number(this.params?.Render_Scale) || 1, 0.5, 1);
-		return Math.max(0.25, dpr * scale);
+		return Math.max(0.25, dpr * scale * this.dynamicResolutionScale);
 	}
 
 	public setRenderScale(value: number): void
@@ -1139,7 +1159,12 @@ export class World
 		const height = window.innerHeight;
 		this.renderer.setPixelRatio(renderPixelRatio);
 		this.renderer.setSize(width, height);
-		if (this.composer !== undefined) this.composer.setSize(width * renderPixelRatio, height * renderPixelRatio);
+		if (this.composer !== undefined)
+		{
+			// EffectComposer multiplies by its own pixel ratio: pass CSS pixels, not device pixels
+			this.composer.setPixelRatio(renderPixelRatio);
+			this.composer.setSize(width, height);
+		}
 		if (this.fxaaPass !== undefined) this.fxaaPass.material['uniforms'].resolution.value.set(
 			1 / (width * renderPixelRatio),
 			1 / (height * renderPixelRatio)
@@ -1154,6 +1179,8 @@ export class World
 
 		if (enabled)
 		{
+			// The GUI saves the reduced values, so keep what to restore across reloads too
+			if (this.lowPowerSnapshot === null) this.lowPowerSnapshot = World.readLowPowerSnapshot();
 			if (this.lowPowerSnapshot === null)
 			{
 				this.lowPowerSnapshot = {
@@ -1164,9 +1191,12 @@ export class World
 					Object_Render_Distance: this.params.Object_Render_Distance,
 					Shadow_LOD_Distance: this.params.Shadow_LOD_Distance,
 					Render_Scale: this.params.Render_Scale,
+					Shadow_Map_Size: this.params.Shadow_Map_Size,
 					solverIterations: this.physicsWorld.solver.iterations,
 					physicsMaxPrediction: this.physicsMaxPrediction,
 				};
+				try { window.localStorage.setItem(World.lowPowerSnapshotKey, JSON.stringify(this.lowPowerSnapshot)); }
+				catch (e) { /* storage unavailable */ }
 			}
 
 			this.params.FXAA = false;
@@ -1176,11 +1206,15 @@ export class World
 			this.params.Object_Render_Distance = 150;
 			this.params.Shadow_LOD_Distance = 80;
 			this.setRenderScale(Math.min(Number(this.lowPowerSnapshot.Render_Scale) || 1, 0.75));
+			this.setShadowMapSize(Math.min(Number(this.lowPowerSnapshot.Shadow_Map_Size) || 2048, 1024));
 			this.physicsWorld.solver.iterations = 10;
 			this.physicsMaxPrediction = 120;
 		}
-		else if (this.lowPowerSnapshot !== null)
+		else
 		{
+			if (this.lowPowerSnapshot === null) this.lowPowerSnapshot = World.readLowPowerSnapshot();
+			if (this.lowPowerSnapshot === null) return;
+
 			const snapshot = this.lowPowerSnapshot;
 			this.params.FXAA = snapshot.FXAA;
 			this.params.Bloom = snapshot.Bloom;
@@ -1189,10 +1223,114 @@ export class World
 			this.params.Object_Render_Distance = snapshot.Object_Render_Distance;
 			this.params.Shadow_LOD_Distance = snapshot.Shadow_LOD_Distance;
 			this.setRenderScale(snapshot.Render_Scale);
+			this.setShadowMapSize(snapshot.Shadow_Map_Size);
 			this.physicsWorld.solver.iterations = snapshot.solverIterations;
 			this.physicsMaxPrediction = snapshot.physicsMaxPrediction;
 			this.lowPowerSnapshot = null;
+			try { window.localStorage.removeItem(World.lowPowerSnapshotKey); }
+			catch (e) { /* storage unavailable */ }
 		}
+	}
+
+	private static readonly lowPowerSnapshotKey: string = 'sketchbook.lowpower.snapshot';
+
+	private static readLowPowerSnapshot(): any
+	{
+		try
+		{
+			const snapshot = JSON.parse(window.localStorage.getItem(World.lowPowerSnapshotKey));
+			return (snapshot !== null && typeof snapshot === 'object') ? snapshot : null;
+		}
+		catch (e) { return null; }
+	}
+
+	/**
+	 * Dynamic resolution: lowers the render resolution (on top of Render_Scale) while the
+	 * frame rate stays under ~45 fps and raises it again once there is headroom. A drop that
+	 * does not raise the frame rate (CPU-bound, or the browser caps fps on battery) is undone.
+	 */
+	public updateDynamicResolution(frameSeconds: number): void
+	{
+		if (this.params === undefined) return;
+
+		if (this.params.Dynamic_Resolution !== true)
+		{
+			if (this.dynamicResolutionScale !== 1)
+			{
+				this.dynamicResolutionScale = 1;
+				this.setRenderScale(this.params.Render_Scale);
+			}
+			return;
+		}
+		if (!(frameSeconds > 0) || document.hidden) return;
+
+		this.dynamicResolutionFrames++;
+		this.dynamicResolutionElapsed += frameSeconds;
+		if (this.dynamicResolutionElapsed < 1) return;
+
+		const fps = this.dynamicResolutionFrames / this.dynamicResolutionElapsed;
+		this.dynamicResolutionFrames = 0;
+		this.dynamicResolutionElapsed = 0;
+		if (this.dynamicResolutionCooldown > 0) this.dynamicResolutionCooldown--;
+
+		let scale = this.dynamicResolutionScale;
+		const check = this.dynamicResolutionCheck;
+		this.dynamicResolutionCheck = null;
+
+		if (check !== null && fps < check.fps * 1.08)
+		{
+			// the last drop did not help: not GPU-bound, go back and leave it alone for a while
+			scale = check.scale;
+			this.dynamicResolutionCooldown = 20;
+			this.dynamicResolutionGoodSeconds = 0;
+		}
+		else if (fps < 45 && scale > 0.6 && this.dynamicResolutionCooldown === 0)
+		{
+			this.dynamicResolutionCheck = { scale: scale, fps: fps };
+			scale = Math.max(0.6, Math.round((scale - 0.1) * 100) / 100);
+			this.dynamicResolutionGoodSeconds = 0;
+		}
+		else if (fps > 57)
+		{
+			this.dynamicResolutionGoodSeconds++;
+			if (this.dynamicResolutionGoodSeconds >= 3 && scale < 1)
+			{
+				scale = Math.min(1, Math.round((scale + 0.05) * 100) / 100);
+				this.dynamicResolutionGoodSeconds = 0;
+			}
+		}
+		else
+		{
+			this.dynamicResolutionGoodSeconds = 0;
+		}
+
+		if (scale !== this.dynamicResolutionScale)
+		{
+			this.dynamicResolutionScale = scale;
+			this.setRenderScale(this.params.Render_Scale);
+		}
+	}
+
+	/**
+	 * First-run guess: Chromebooks, software / mobile GPUs and very small machines.
+	 */
+	private detectLowPowerDevice(): boolean
+	{
+		const ua = navigator.userAgent || '';
+		const cores = navigator.hardwareConcurrency || 4;
+		const memory = (navigator as any).deviceMemory || 8;
+		let gpu = '';
+		try
+		{
+			const gl = this.renderer.getContext();
+			const info = gl.getExtension('WEBGL_debug_renderer_info');
+			if (info) gpu = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+		}
+		catch (e) { /* no renderer info */ }
+
+		return /CrOS/.test(ua) ||
+			/SwiftShader|llvmpipe|Software|Mali|Adreno|PowerVR|Microsoft Basic Render/i.test(gpu) ||
+			cores <= 2 || memory <= 2;
 	}
 
 	public applyShadowSettings(): void

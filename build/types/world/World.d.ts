@@ -65,6 +65,12 @@ export declare class World {
     private frameChannel;
     private shadowLastUpdate;
     private lowPowerSnapshot;
+    private dynamicResolutionScale;
+    private dynamicResolutionFrames;
+    private dynamicResolutionElapsed;
+    private dynamicResolutionGoodSeconds;
+    private dynamicResolutionCheck;
+    private dynamicResolutionCooldown;
     constructor(worldScenePath?: any);
     update(timeStep: number, unscaledTimeStep: number): void;
     updatePhysics(timeStep: number): void;
@@ -119,5 +125,17 @@ export declare class World {
     getRenderPixelRatio(): number;
     setRenderScale(value: number): void;
     setLowPowerMode(enabled: boolean): void;
+    private static readonly lowPowerSnapshotKey;
+    private static readLowPowerSnapshot;
+    /**
+     * Dynamic resolution: lowers the render resolution (on top of Render_Scale) while the
+     * frame rate stays under ~45 fps and raises it again once there is headroom. A drop that
+     * does not raise the frame rate (CPU-bound, or the browser caps fps on battery) is undone.
+     */
+    updateDynamicResolution(frameSeconds: number): void;
+    /**
+     * First-run guess: Chromebooks, software / mobile GPUs and very small machines.
+     */
+    private detectLowPowerDevice;
     applyShadowSettings(): void;
 }
