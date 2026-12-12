@@ -204,11 +204,25 @@ export class World
 		);
 		bloomPass.enabled = false;
 
-		// Composer
-		this.composer = new EffectComposer( this.renderer );
+		// Composer. Its render target must have a stencil buffer: without one three.js gives it a
+		// 16-bit depth buffer (DEPTH_COMPONENT16), which with the 0.1 m near plane can't separate
+		// surfaces a few metres apart at a few hundred metres, so distant roads, coastlines and
+		// overlapping surfaces break up into lines. With a stencil buffer it is 24-bit depth.
+		const composerSize = this.renderer.getSize(new THREE.Vector2());
+		const composerPixelRatio = this.renderer.getPixelRatio();
+		const composerTarget = new THREE.WebGLRenderTarget(composerSize.x * composerPixelRatio, composerSize.y * composerPixelRatio, {
+			minFilter: THREE.LinearFilter,
+			magFilter: THREE.LinearFilter,
+			format: THREE.RGBAFormat,
+			stencilBuffer: true
+		});
+		composerTarget.texture.name = 'EffectComposer.rt1';
+		this.composer = new EffectComposer( this.renderer, composerTarget );
 		this.composer.addPass( renderPass );
 		this.composer.addPass( bloomPass );
 		this.composer.addPass( fxaaPass );
+		this.composer.setPixelRatio(composerPixelRatio);
+		this.composer.setSize(composerSize.x, composerSize.y);
 
 		this.fxaaPass = fxaaPass;
 		this.bloomPass = bloomPass;
@@ -576,8 +590,23 @@ export class World
 			{
 				if (child.type === 'Mesh')
 				{
+					// Decals (glTF material extras "decal"): thin overlays such as road strips and
+					// windows that sit a few cm above another surface. Read before the material is
+					// replaced below.
+					const isDecal = child.material.userData !== undefined && !!child.material.userData.decal;
+
 					Utils.setupMeshProperties(child);
 					this.sky.csm.setupMaterial(child.material);
+
+					if (isDecal)
+					{
+						// Without this they z-fight with the surface below at a distance (the depth
+						// buffer can't separate 10 cm at a few hundred metres) and break into lines.
+						child.material.polygonOffset = true;
+						child.material.polygonOffsetFactor = -1;
+						child.material.polygonOffsetUnits = -4;
+						child.castShadow = false;
+					}
 
 					if (child.material.name === 'ocean')
 					{

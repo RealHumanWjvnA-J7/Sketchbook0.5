@@ -28,6 +28,7 @@ export declare class Car extends Vehicle implements IControllable {
     shiftUp(): void;
     shiftDown(): void;
     physicsPreStep(body: CANNON.Body, car: Car): void;
+    resetControls(): void;
     onInputChange(): void;
     inputReceiverInit(): void;
     readCarData(gltf: any): void;

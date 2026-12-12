@@ -20,9 +20,23 @@ export class FollowTarget implements ICharacterAI
 		this.stopDistance = stopDistance;
 	}
 
+	/** Sideways acceleration (m/s²) AI drivers steer up to; more rolls the softly sprung cars. */
+	public static readonly carLateralGrip: number = 6;
+
 	public setTarget(target: THREE.Object3D): void
 	{
 		this.target = target;
+	}
+
+	/** Distance between the front and rear axles, from the wheel mounting points. */
+	protected static wheelBase(car: Car): number
+	{
+		let front = -Infinity, rear = Infinity;
+		car.rayCastVehicle.wheelInfos.forEach((wheel) => {
+			front = Math.max(front, wheel.chassisConnectionPointLocal.z);
+			rear = Math.min(rear, wheel.chassisConnectionPointLocal.z);
+		});
+		return front > rear ? front - rear : 2.5;
 	}
 
 	public update(timeStep: number): void
@@ -49,6 +63,7 @@ export class FollowTarget implements ICharacterAI
 
 			let forward = new THREE.Vector3(0, 0, 1).applyQuaternion((this.character.controlledObject as unknown as THREE.Object3D).quaternion);
 			viewVector.y = 0;
+			const distanceToTarget = viewVector.length();
 			viewVector.normalize();
 			let angle = Utils.getSignedAngleBetweenVectors(forward, viewVector);
 
@@ -66,7 +81,40 @@ export class FollowTarget implements ICharacterAI
 				this.character.controlledObject.triggerAction('reverse', false);
 			}
 
-			if (Math.abs(angle) > 0.15)
+			if (this.character.controlledObject instanceof Car)
+			{
+				// Analog steering. Full lock for every small heading error (below) makes the car weave
+				// and, at speed, throws it onto its side on ordinary bends.
+				const car = this.character.controlledObject;
+				const reversing = !(forward.dot(viewVector) > 0 || goingForward);
+				let input: number;
+				if (reversing || Math.abs(angle) > 1.2)
+				{
+					input = Math.sign(angle);                                  // well off line: full lock
+				}
+				else
+				{
+					// Pure pursuit: the arc that passes through the target, capped at the
+					// sideways acceleration the car can hold without rolling.
+					const lookAhead = Math.max(8, distanceToTarget);
+					const maxCurvature = FollowTarget.carLateralGrip / Math.max(1, speed * speed);
+					const wantedCurvature = 2 * Math.sin(angle) / lookAhead;
+					const curvature = THREE.MathUtils.clamp(wantedCurvature, -maxCurvature, maxCurvature);
+					if (speed > 8 && Math.abs(wantedCurvature) > maxCurvature)
+					{
+						// Can't make the line at this speed: lift off, and brake if it's well out of reach.
+						car.triggerAction('throttle', false);
+						if (Math.abs(wantedCurvature) > 2 * maxCurvature) car.triggerAction('reverse', true);
+					}
+					const wheelAngle = Math.atan(FollowTarget.wheelBase(car) * curvature);
+					// Car turns an input of 1 into 0.8 rad / max(1, 0.3 * speed) of wheel angle.
+					input = THREE.MathUtils.clamp(wheelAngle * Math.max(1, Math.abs(car.speed) * 0.3) / 0.8, -1, 1);
+				}
+				car.controllerSteering = reversing ? input : -input;
+				car.triggerAction('left', false);
+				car.triggerAction('right', false);
+			}
+			else if (Math.abs(angle) > 0.15)
 			{
 				if (forward.dot(viewVector) > 0 || goingForward)
 				{

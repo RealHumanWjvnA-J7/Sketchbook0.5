@@ -331,6 +331,13 @@ export class Car extends Vehicle implements IControllable
 		});
 	}
 
+	public resetControls(): void
+	{
+		super.resetControls();
+		// Analog steering is also written by the AI driver; don't hand it on to the next driver.
+		this.controllerSteering = 0;
+	}
+
 	public onInputChange(): void {
 		super.onInputChange();
 
