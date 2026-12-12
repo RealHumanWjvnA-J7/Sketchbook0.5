@@ -39,6 +39,37 @@ import { LODManager } from '../game/LODManager';
 import { NetworkManager } from '../net/NetworkManager';
 import { MenuManager } from '../ui/MenuManager';
 
+export const MAP_EXPANSION_FACTOR = 3.25;
+
+function finiteVector(vector: any): boolean
+{
+	return vector !== undefined && vector !== null &&
+		isFinite(vector.x) && isFinite(vector.y) && isFinite(vector.z);
+}
+
+function finiteQuaternion(quaternion: any): boolean
+{
+	if (quaternion === undefined || quaternion === null) return false;
+	if (!isFinite(quaternion.x) || !isFinite(quaternion.y) || !isFinite(quaternion.z) || !isFinite(quaternion.w)) return false;
+	const lengthSq = quaternion.x * quaternion.x + quaternion.y * quaternion.y + quaternion.z * quaternion.z + quaternion.w * quaternion.w;
+	return lengthSq > 0.000001;
+}
+
+function copyFiniteVector(target: CANNON.Vec3, preferred: CANNON.Vec3, fallback: CANNON.Vec3): void
+{
+	if (finiteVector(preferred)) target.copy(preferred);
+	else if (finiteVector(fallback)) target.copy(fallback);
+	else target.setZero();
+}
+
+function copyFiniteQuaternion(target: CANNON.Quaternion, preferred: CANNON.Quaternion, fallback: CANNON.Quaternion): void
+{
+	if (finiteQuaternion(preferred)) target.copy(preferred);
+	else if (finiteQuaternion(fallback)) target.copy(fallback);
+	else target.set(0, 0, 0, 1);
+	target.normalize();
+}
+
 export class World
 {
 	public renderer: THREE.WebGLRenderer;
@@ -147,7 +178,7 @@ export class World
 
 		// Three.js scene
 		this.graphicsWorld = new THREE.Scene();
-		this.camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1010);
+		this.camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1010 * MAP_EXPANSION_FACTOR);
 
 		// Passes
 		let renderPass = new RenderPass( this.graphicsWorld, this.camera );
@@ -269,8 +300,10 @@ export class World
 			entity.update(timeStep, unscaledTimeStep);
 		});
 
-		// Lerp time scale
-		this.params.Time_Scale = THREE.MathUtils.lerp(this.params.Time_Scale, this.timeScaleTarget, 0.2);
+		// Lerp time scale without allowing a single invalid value to stick forever.
+		const currentTimeScale = isFinite(this.params.Time_Scale) ? this.params.Time_Scale : 1;
+		const targetTimeScale = isFinite(this.timeScaleTarget) ? THREE.MathUtils.clamp(this.timeScaleTarget, 0, 8) : 1;
+		this.params.Time_Scale = THREE.MathUtils.clamp(THREE.MathUtils.lerp(currentTimeScale, targetTimeScale, 0.2), 0, 8);
 
 		// Optional day / night cycle
 		if (this.params.Day_Night_Cycle && this.sky !== undefined)
@@ -293,8 +326,18 @@ export class World
 
 	public updatePhysics(timeStep: number): void
 	{
+		// Never let a bad frame delta poison Cannon's accumulator or every body.
+		const rawTimeStep = isFinite(timeStep) ? timeStep : 0;
+		const safeTimeStep = THREE.MathUtils.clamp(rawTimeStep, 0, this.physicsFrameTime * 4);
+		const physicsWorldAny = this.physicsWorld as any;
+		if (!isFinite(physicsWorldAny.accumulator)) physicsWorldAny.accumulator = 0;
+		if (!isFinite(physicsWorldAny.time)) physicsWorldAny.time = 0;
+
+		this.repairNonFiniteBodies();
+
 		// Step the physics world
-		this.physicsWorld.step(this.physicsFrameTime, timeStep, this.physicsMaxPrediction);
+		this.physicsWorld.step(this.physicsFrameTime, safeTimeStep, this.physicsMaxPrediction);
+		this.repairNonFiniteBodies();
 
 		this.characters.forEach((char) => {
 			if (this.isOutOfBounds(char.characterCapsule.body.position))
@@ -314,19 +357,77 @@ export class World
 		});
 	}
 
+	private repairNonFiniteBodies(): boolean
+	{
+		let repaired = false;
+
+		for (const body of this.physicsWorld.bodies)
+		{
+			if (body === null || body === undefined) continue;
+
+			if (!finiteVector(body.position))
+			{
+				copyFiniteVector(body.position, body.previousPosition, (body as any).initPosition);
+				repaired = true;
+			}
+			if (!finiteVector(body.previousPosition))
+			{
+				copyFiniteVector(body.previousPosition, body.position, (body as any).initPosition);
+				repaired = true;
+			}
+			if (!finiteVector(body.interpolatedPosition))
+			{
+				copyFiniteVector(body.interpolatedPosition, body.position, (body as any).initPosition);
+				repaired = true;
+			}
+			if (!finiteVector(body.velocity)) { body.velocity.setZero(); repaired = true; }
+			if (!finiteVector(body.angularVelocity)) { body.angularVelocity.setZero(); repaired = true; }
+			if (!finiteVector(body.force)) { body.force.setZero(); repaired = true; }
+			if (!finiteVector(body.torque)) { body.torque.setZero(); repaired = true; }
+
+			if (!finiteQuaternion(body.quaternion))
+			{
+				copyFiniteQuaternion(body.quaternion, (body as any).previousQuaternion, (body as any).initQuaternion);
+				repaired = true;
+			}
+			if (!finiteQuaternion((body as any).previousQuaternion))
+			{
+				copyFiniteQuaternion((body as any).previousQuaternion, body.quaternion, (body as any).initQuaternion);
+				repaired = true;
+			}
+			if (!finiteQuaternion(body.interpolatedQuaternion))
+			{
+				copyFiniteQuaternion(body.interpolatedQuaternion, body.quaternion, (body as any).initQuaternion);
+				repaired = true;
+			}
+		}
+
+		if (repaired)
+		{
+			// Discard contacts generated from an already invalid state.
+			const physicsWorldAny = this.physicsWorld as any;
+			if (Array.isArray(physicsWorldAny.contacts)) physicsWorldAny.contacts = [];
+		}
+
+		return repaired;
+	}
+
 	public isOutOfBounds(position: CANNON.Vec3): boolean
 	{
-		let inside = position.x > -211.882 && position.x < 211.882 &&
-					position.z > -169.098 && position.z < 153.232 &&
-					position.y > 0.107;
-		let belowSeaLevel = position.y < 14.989;
+		if (!finiteVector(position)) return true;
+
+		const scale = MAP_EXPANSION_FACTOR;
+		const inside = position.x > -211.882 * scale && position.x < 211.882 * scale &&
+					position.z > -169.098 * scale && position.z < 153.232 * scale &&
+					position.y > 0.107 * scale;
+		let belowSeaLevel = position.y < 14.989 * scale;
 
 		return !inside && belowSeaLevel;
 	}
 
 	public outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void
 	{
-		let newPos = position || new CANNON.Vec3(0, 16, 0);
+		let newPos = position || new CANNON.Vec3(0, 16 * MAP_EXPANSION_FACTOR, 0);
 		let newQuat = new CANNON.Quaternion(0, 0, 0, 1);
 
 		body.position.copy(newPos);
@@ -349,10 +450,13 @@ export class World
 
 		this.scheduleNextFrame(world);
 
-		// Getting timeStep
-		let unscaledTimeStep = (this.requestDelta + this.renderDelta + this.logicDelta) ;
-		let timeStep = unscaledTimeStep * this.params.Time_Scale;
-		timeStep = Math.min(timeStep, 1 / 30);    // min 30 fps
+		// Getting timeStep. Bad frames / background tabs must not create negative,
+		// infinite, or enormous simulation steps.
+		const rawTimeStep = this.requestDelta + this.renderDelta + this.logicDelta;
+		let unscaledTimeStep = isFinite(rawTimeStep) ? THREE.MathUtils.clamp(rawTimeStep, 0, 0.1) : 0;
+		const timeScale = isFinite(this.params.Time_Scale) ? THREE.MathUtils.clamp(this.params.Time_Scale, 0, 8) : 1;
+		let timeStep = unscaledTimeStep * timeScale;
+		timeStep = THREE.MathUtils.clamp(timeStep, 0, 1 / 30);    // min 30 fps
 
 		// Logic
 		world.update(timeStep, unscaledTimeStep);
@@ -422,8 +526,9 @@ export class World
 
 	public setTimeScale(value: number): void
 	{
-		this.params.Time_Scale = value;
-		this.timeScaleTarget = value;
+		const safeValue = isFinite(value) ? THREE.MathUtils.clamp(value, 0, 8) : 0;
+		this.params.Time_Scale = safeValue;
+		this.timeScaleTarget = safeValue;
 	}
 
 	public add(worldEntity: IWorldEntity): void
@@ -455,6 +560,16 @@ export class World
 
 	public loadScene(loadingManager: LoadingManager, gltf: any): void
 	{
+		// Uniformly expand rendering, physics, scenario spawns, checkpoints and
+		// navigation. MAP_EXPANSION_FACTOR > 3 keeps every original area while
+		// leaving room for additional roaming; vehicles / characters stay full size.
+		if (gltf.scene.userData.mapExpansionFactor === undefined)
+		{
+			gltf.scene.scale.multiplyScalar(MAP_EXPANSION_FACTOR);
+			gltf.scene.userData.mapExpansionFactor = MAP_EXPANSION_FACTOR;
+		}
+		gltf.scene.updateMatrixWorld(true);
+
 		gltf.scene.traverse((child) => {
 			if (child.hasOwnProperty('userData'))
 			{
@@ -478,9 +593,14 @@ export class World
 							// Convex doesn't work! Stick to boxes!
 							if (child.userData.type === 'box')
 							{
-								let phys = new BoxCollider({size: new THREE.Vector3(child.scale.x, child.scale.y, child.scale.z)});
-								phys.body.position.copy(Utils.cannonVector(child.position));
-								phys.body.quaternion.copy(Utils.cannonQuat(child.quaternion));
+								child.updateWorldMatrix(true, false);
+								const worldPosition = new THREE.Vector3();
+								const worldQuaternion = new THREE.Quaternion();
+								const worldScale = new THREE.Vector3();
+								child.matrixWorld.decompose(worldPosition, worldQuaternion, worldScale);
+								let phys = new BoxCollider({size: worldScale});
+								phys.body.position.copy(Utils.cannonVector(worldPosition));
+								phys.body.quaternion.copy(Utils.cannonQuat(worldQuaternion));
 								phys.body.computeAABB();
 
 								phys.body.shapes.forEach((shape) => {
@@ -513,6 +633,7 @@ export class World
 		});
 
 		this.graphicsWorld.add(gltf.scene);
+		this.graphicsWorld.updateMatrixWorld(true);
 
 		// Launch default scenario
 		let defaultScenarioID: string;
@@ -753,7 +874,7 @@ export class World
 		worldFolder.add(this.params, 'Shadow_LOD_Distance', 20, 500);
 		worldFolder.add(this.params, 'Player_Vehicle_Collisions')
 			.onChange((value) => { scope.applyPlayerVehicleCollisions(value); });
-		worldFolder.add(this.params, 'Object_Render_Distance', 50, 1000);
+		worldFolder.add(this.params, 'Object_Render_Distance', 50, 5000);
 
 		// Settings — grouped by purpose
 		const settingsFolder = gui.addFolder('Settings');

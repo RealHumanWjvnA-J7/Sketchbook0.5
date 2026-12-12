@@ -34,9 +34,13 @@ export class FollowPath extends FollowTarget implements ICharacterAI
 		let viewVector = new THREE.Vector3().subVectors(target, source);
 		viewVector.y = 0;
 
-		let targetToNextNode = this.targetNode.nextNode.object.position.clone().sub(this.targetNode.object.position);
+		let nextWorldPosition = new THREE.Vector3();
+		let currentWorldPosition = new THREE.Vector3();
+		this.targetNode.nextNode.object.getWorldPosition(nextWorldPosition);
+		this.targetNode.object.getWorldPosition(currentWorldPosition);
+		let targetToNextNode = nextWorldPosition.sub(currentWorldPosition);
 		targetToNextNode.y = 0;
-		targetToNextNode.normalize();
+		if (targetToNextNode.lengthSq() > 0.000001) targetToNextNode.normalize(); else targetToNextNode.set(0, 0, 1);
 		let slowDownAngle = viewVector.clone().normalize().dot(targetToNextNode);
 		let speed = (this.character.controlledObject as unknown as Vehicle).collision.velocity.length();
 

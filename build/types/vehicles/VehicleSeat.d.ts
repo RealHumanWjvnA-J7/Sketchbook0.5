@@ -12,6 +12,11 @@ export declare class VehicleSeat {
     entryPoints: THREE.Object3D[];
     door: VehicleDoor;
     occupiedBy: Character;
+    remoteClaim: {
+        ownerUid: string;
+        vehicleKey: string;
+        seatName: string;
+    };
     constructor(vehicle: IControllable, object: THREE.Object3D, gltf: any);
     update(timeStep: number): void;
 }

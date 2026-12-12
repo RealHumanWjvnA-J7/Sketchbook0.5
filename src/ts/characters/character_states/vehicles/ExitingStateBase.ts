@@ -46,7 +46,13 @@ export abstract class ExitingStateBase extends CharacterStateBase
 		this.character.setPhysicsEnabled(true);
 		this.character.setPosition(this.character.position.x, this.character.position.y, this.character.position.z);
 		this.character.inputReceiverUpdate(0);
-		this.character.characterCapsule.body.velocity.copy((this.vehicle as unknown as Vehicle).rayCastVehicle.chassisBody.velocity);
+		const chassisBody = (this.vehicle as unknown as Vehicle).rayCastVehicle?.chassisBody;
+		if (chassisBody !== undefined && chassisBody !== null &&
+			isFinite(chassisBody.velocity.x) && isFinite(chassisBody.velocity.y) && isFinite(chassisBody.velocity.z))
+		{
+			this.character.characterCapsule.body.velocity.copy(chassisBody.velocity);
+		}
+		else this.character.characterCapsule.body.velocity.setZero();
 		this.character.feetRaycast();
 	}
 
@@ -54,13 +60,17 @@ export abstract class ExitingStateBase extends CharacterStateBase
 	{
 		const forward = Utils.getForward(this.exitPoint);
 		forward.y = 0;
-		forward.normalize();
+		if (forward.lengthSq() > 0.000001) forward.normalize(); else forward.set(0, 0, 1);
 
 		this.character.world.graphicsWorld.attach(this.dummyObj);
 		this.exitPoint.getWorldPosition(this.dummyObj.position);
 		let target = this.dummyObj.position.clone().add(forward);
 		this.dummyObj.lookAt(target);
-		this.seat.seatPointObject.parent.attach(this.dummyObj);
+		if (this.seat.seatPointObject.parent !== null && this.seat.seatPointObject.parent !== undefined)
+		{
+			this.seat.seatPointObject.parent.attach(this.dummyObj);
+		}
+		else this.dummyObj.updateMatrixWorld(true);
 		this.endRotation.copy(this.dummyObj.quaternion);
 	}
 }

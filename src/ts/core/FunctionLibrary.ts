@@ -125,10 +125,22 @@ export function createCapsuleGeometry(radius: number = 1, height: number = 2, N:
  */
 export function appplyVectorMatrixXZ(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3
 {
+	const sourceX = isFinite(a.x) ? a.x : 0;
+	const sourceZ = isFinite(a.z) ? a.z : 0;
+	const inputX = isFinite(b.x) ? b.x : 0;
+	const inputY = isFinite(b.y) ? b.y : 0;
+	const inputZ = isFinite(b.z) ? b.z : 0;
+	const length = Math.sqrt(sourceX * sourceX + sourceZ * sourceZ);
+
+	// A zero / non-finite horizontal direction must not poison movement with NaNs.
+	if (length < 0.000001) return new THREE.Vector3(inputX, inputY, inputZ);
+
+	const aX = sourceX / length;
+	const aZ = sourceZ / length;
 	return new THREE.Vector3(
-		(a.x * b.z + a.z * b.x),
-		b.y,
-		(a.z * b.z + -a.x * b.x)
+		(aX * inputZ + aZ * inputX),
+		inputY,
+		(aZ * inputZ - aX * inputX)
 	);
 }
 
@@ -140,9 +152,9 @@ export function round(value: number, decimals: number = 0): number
 export function roundVector(vector: THREE.Vector3, decimals: number = 0): THREE.Vector3
 {
 	return new THREE.Vector3(
-		this.round(vector.x, decimals),
-		this.round(vector.y, decimals),
-		this.round(vector.z, decimals),
+		round(vector.x, decimals),
+		round(vector.y, decimals),
+		round(vector.z, decimals),
 	);
 }
 
@@ -153,29 +165,22 @@ export function roundVector(vector: THREE.Vector3, decimals: number = 0): THREE.
  */
 export function getAngleBetweenVectors(v1: THREE.Vector3, v2: THREE.Vector3, dotTreshold: number = 0.0005): number
 {
-	let angle: number;
-	let dot = v1.dot(v2);
+	const v1LengthSq = v1.x * v1.x + v1.y * v1.y + v1.z * v1.z;
+	const v2LengthSq = v2.x * v2.x + v2.y * v2.y + v2.z * v2.z;
+	if (!isFinite(v1LengthSq) || !isFinite(v2LengthSq) || v1LengthSq < 1e-12 || v2LengthSq < 1e-12) return 0;
 
-	// If dot is close to 1, we'll round angle to zero
-	if (dot > 1 - dotTreshold)
-	{
-		angle = 0;
-	}
-	else
-	{
-		// Dot too close to -1
-		if (dot < -1 + dotTreshold)
-		{
-			angle = Math.PI;
-		}
-		else
-		{
-			// Get angle difference in radians
-			angle = Math.acos(dot);
-		}
-	}
+	// Normalize before taking acos. Floating-point drift must never send NaNs
+	// into steering, animation, orientation, or vehicle calculations.
+	const inverseLengths = 1 / (Math.sqrt(v1LengthSq) * Math.sqrt(v2LengthSq));
+	const dot = THREE.MathUtils.clamp((v1.x * v2.x + v1.y * v2.y + v1.z * v2.z) * inverseLengths, -1, 1);
+	const snap = THREE.MathUtils.clamp(dotTreshold, 0, 0.5);
 
-	return angle;
+	// If dot is close to 1, we'll round angle to zero.
+	if (dot > 1 - snap) return 0;
+	// Dot too close to -1.
+	if (dot < -1 + snap) return Math.PI;
+	// Get angle difference in radians.
+	return Math.acos(dot);
 }
 
 /**
@@ -183,7 +188,7 @@ export function getAngleBetweenVectors(v1: THREE.Vector3, v2: THREE.Vector3, dot
  */
 export function getSignedAngleBetweenVectors(v1: THREE.Vector3, v2: THREE.Vector3, normal: THREE.Vector3 = new THREE.Vector3(0, 1, 0), dotTreshold: number = 0.0005): number
 {
-	let angle = this.getAngleBetweenVectors(v1, v2, dotTreshold);
+	let angle = getAngleBetweenVectors(v1, v2, dotTreshold);
 
 	// Get vector pointing up or down
 	let cross = new THREE.Vector3().crossVectors(v1, v2);
@@ -193,7 +198,7 @@ export function getSignedAngleBetweenVectors(v1: THREE.Vector3, v2: THREE.Vector
 		angle = -angle;
 	}
 
-	return angle;
+	return isFinite(angle) ? angle : 0;
 }
 
 export function haveSameSigns(n1: number, n2: number): boolean
@@ -231,23 +236,48 @@ export function getGlobalProperties(prefix: string = ''): any[]
 
 export function spring(source: number, dest: number, velocity: number, mass: number, damping: number): SimulationFrame
 {
-	let acceleration = dest - source;
-	acceleration /= mass;
-	velocity += acceleration;
-	velocity *= damping;
+	const safeSource = isFinite(source) ? source : 0;
+	const safeDest = isFinite(dest) ? dest : safeSource;
+	const safeVelocity = isFinite(velocity) ? velocity : 0;
+	const safeMass = isFinite(mass) && Math.abs(mass) > 0.000001 ? mass : 1;
+	const safeDamping = isFinite(damping) ? damping : 0.5;
 
-	let position = source + velocity;
+	let acceleration = safeDest - safeSource;
+	acceleration /= safeMass;
+	const outputVelocity = (safeVelocity + acceleration) * safeDamping;
+	const outputPosition = safeSource + outputVelocity;
 
-	return new SimulationFrame(position, velocity);
+	if (!isFinite(outputPosition) || !isFinite(outputVelocity)) return new SimulationFrame(safeSource, 0);
+	return new SimulationFrame(outputPosition, outputVelocity);
 }
 
 export function springV(source: THREE.Vector3, dest: THREE.Vector3, velocity: THREE.Vector3, mass: number, damping: number): void
 {
-	let acceleration = new THREE.Vector3().subVectors(dest, source);
-	acceleration.divideScalar(mass);
+	const sourceX = isFinite(source.x) ? source.x : 0;
+	const sourceY = isFinite(source.y) ? source.y : 0;
+	const sourceZ = isFinite(source.z) ? source.z : 0;
+	source.set(sourceX, sourceY, sourceZ);
+
+	const destX = isFinite(dest.x) ? dest.x : sourceX;
+	const destY = isFinite(dest.y) ? dest.y : sourceY;
+	const destZ = isFinite(dest.z) ? dest.z : sourceZ;
+	velocity.x = isFinite(velocity.x) ? velocity.x : 0;
+	velocity.y = isFinite(velocity.y) ? velocity.y : 0;
+	velocity.z = isFinite(velocity.z) ? velocity.z : 0;
+
+	const safeMass = isFinite(mass) && Math.abs(mass) > 0.000001 ? mass : 1;
+	const safeDamping = isFinite(damping) ? damping : 0.5;
+	let acceleration = new THREE.Vector3(destX - sourceX, destY - sourceY, destZ - sourceZ);
+	acceleration.divideScalar(safeMass);
 	velocity.add(acceleration);
-	velocity.multiplyScalar(damping);
+	velocity.multiplyScalar(safeDamping);
+	if (!isFinite(velocity.x)) velocity.x = 0;
+	if (!isFinite(velocity.y)) velocity.y = 0;
+	if (!isFinite(velocity.z)) velocity.z = 0;
 	source.add(velocity);
+	if (!isFinite(source.x)) source.x = sourceX;
+	if (!isFinite(source.y)) source.y = sourceY;
+	if (!isFinite(source.z)) source.z = sourceZ;
 }
 
 export function threeVector(vec: CANNON.Vec3): THREE.Vector3
@@ -275,7 +305,7 @@ export function setupMeshProperties(child: any): void
 	child.castShadow = true;
 	child.receiveShadow = true;
 
-	if (child.material.map !== null)
+	if (child.material.map)
 	{
 		let mat = new THREE.MeshPhongMaterial();
 		mat.shininess = 0;

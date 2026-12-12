@@ -137,14 +137,17 @@ export class Car extends Vehicle implements IControllable
 			// Transmission 
 			if (this.actions.reverse.isPressed)
 			{
-				const powerFactor = (gearsMaxSpeeds['R'] - this.speed) / Math.abs(gearsMaxSpeeds['R']);
-				const force = (engineForce / this.gear) * (Math.abs(powerFactor) ** 1);
+				const reverseSpeed = Math.abs(gearsMaxSpeeds['R']);
+				const powerFactor = reverseSpeed > 1e-6 ? (gearsMaxSpeeds['R'] - this.speed) / reverseSpeed : 0;
+				const force = (engineForce / this.gear) * THREE.MathUtils.clamp(Math.abs(powerFactor), 0, 2);
 
 				this.applyEngineForce(force);
 			}
 			else
 			{
-				const powerFactor = (gearsMaxSpeeds[this.gear] - this.speed) / (gearsMaxSpeeds[this.gear] - gearsMaxSpeeds[this.gear - 1]);
+				const denominator = gearsMaxSpeeds[this.gear] - gearsMaxSpeeds[this.gear - 1];
+				const rawPowerFactor = denominator > 1e-6 ? (gearsMaxSpeeds[this.gear] - this.speed) / denominator : 0;
+				const powerFactor = isFinite(rawPowerFactor) ? rawPowerFactor : 0;
 
 				if (powerFactor < 0.1 && this.gear < maxGears) this.shiftUp();
 				else if (this.gear > 1 && powerFactor > 1.2) this.shiftDown();
@@ -226,14 +229,15 @@ export class Car extends Vehicle implements IControllable
 		const up = new THREE.Vector3(0, 1, 0).applyQuaternion(quat);
 
 		// Measure speed
-		this._speed = this.collision.velocity.dot(Utils.cannonVector(forward));
+		const measuredSpeed = this.collision.velocity.dot(Utils.cannonVector(forward));
+		this._speed = isFinite(measuredSpeed) ? measuredSpeed : 0;
 
 		// Air spin
 		// It takes 2 seconds until you have max spin air control since you leave the ground
 		let airSpinInfluence = THREE.MathUtils.clamp(this.airSpinTimer / 2, 0, 1);
-		airSpinInfluence *= THREE.MathUtils.clamp(this.speed, 0, 1);
+		airSpinInfluence *= THREE.MathUtils.clamp(Math.abs(this.speed), 0, 1);
 		
-		const flipSpeedFactor = THREE.MathUtils.clamp(1 - this.speed, 0, 1);
+		const flipSpeedFactor = THREE.MathUtils.clamp(1 - Math.abs(this.speed), 0, 1);
 		const upFactor = (up.dot(new THREE.Vector3(0, -1, 0)) / 2) + 0.5;
 		const flipOverInfluence = flipSpeedFactor * upFactor * 3;
 
@@ -273,13 +277,20 @@ export class Car extends Vehicle implements IControllable
 			}
 		}
 
-		// Steering
+		// Steering. Compare horizontal travel against horizontal heading; slope
+		// pitch and a stationary vehicle must not create bogus drift correction.
 		const velocity = new CANNON.Vec3().copy(this.collision.velocity);
-		velocity.normalize();
-		let driftCorrection = Utils.getSignedAngleBetweenVectors(Utils.threeVector(velocity), forward);
+		velocity.y = 0;
+		const horizontalForward = forward.clone();
+		horizontalForward.y = 0;
+		if (velocity.norm2() > 1e-8) velocity.normalize(); else velocity.set(0, 0, 0);
+		if (horizontalForward.lengthSq() > 1e-8) horizontalForward.normalize(); else horizontalForward.set(0, 0, 1);
+		let driftCorrection = velocity.norm2() > 1e-8
+			? Utils.getSignedAngleBetweenVectors(Utils.threeVector(velocity), horizontalForward)
+			: 0;
 
 		const maxSteerVal = 0.8;
-		let speedFactor = THREE.MathUtils.clamp(this.speed * 0.3, 1, Number.MAX_VALUE);
+		let speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) * 0.3, 1, 100);
 
 		if (this.actions.right.isPressed)
 		{
@@ -323,11 +334,11 @@ export class Car extends Vehicle implements IControllable
 		}
 		if (this.actions.brake.justPressed)
 		{
-			this.setBrake(brakeForce, 'rwd');
+			this.setBrake(brakeForce);
 		}
 		if (this.actions.brake.justReleased)
 		{
-			this.setBrake(0, 'rwd');
+			this.setBrake(0);
 		}
 		if (this.actions.view.justPressed)
 		{

@@ -21,6 +21,7 @@ import { CarSpawner } from '../game/CarSpawner';
 import { LODManager } from '../game/LODManager';
 import { NetworkManager } from '../net/NetworkManager';
 import { MenuManager } from '../ui/MenuManager';
+export declare const MAP_EXPANSION_FACTOR = 3.25;
 export declare class World {
     renderer: THREE.WebGLRenderer;
     camera: THREE.PerspectiveCamera;
@@ -68,6 +69,7 @@ export declare class World {
     constructor(worldScenePath?: any);
     update(timeStep: number, unscaledTimeStep: number): void;
     updatePhysics(timeStep: number): void;
+    private repairNonFiniteBodies;
     isOutOfBounds(position: CANNON.Vec3): boolean;
     outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void;
     /**

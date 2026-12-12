@@ -95,18 +95,24 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 
 	public update(timeStep: number): void
 	{
-		this.position.set(
-			this.collision.interpolatedPosition.x,
-			this.collision.interpolatedPosition.y,
-			this.collision.interpolatedPosition.z
-		);
+		const interpolatedPosition = this.collision.interpolatedPosition;
+		if (isFinite(interpolatedPosition.x) && isFinite(interpolatedPosition.y) && isFinite(interpolatedPosition.z))
+		{
+			this.position.set(interpolatedPosition.x, interpolatedPosition.y, interpolatedPosition.z);
+		}
 
-		this.quaternion.set(
-			this.collision.interpolatedQuaternion.x,
-			this.collision.interpolatedQuaternion.y,
-			this.collision.interpolatedQuaternion.z,
-			this.collision.interpolatedQuaternion.w
-		);
+		const interpolatedQuaternion = this.collision.interpolatedQuaternion;
+		const quaternionLengthSq = interpolatedQuaternion.x * interpolatedQuaternion.x + interpolatedQuaternion.y * interpolatedQuaternion.y +
+			interpolatedQuaternion.z * interpolatedQuaternion.z + interpolatedQuaternion.w * interpolatedQuaternion.w;
+		if (isFinite(quaternionLengthSq) && quaternionLengthSq > 0.000001)
+		{
+			this.quaternion.set(
+				interpolatedQuaternion.x,
+				interpolatedQuaternion.y,
+				interpolatedQuaternion.z,
+				interpolatedQuaternion.w
+			).normalize();
+		}
 
 		this.seats.forEach((seat: VehicleSeat) => {
 			seat.update(timeStep);
@@ -118,8 +124,15 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 			let transform = this.rayCastVehicle.wheelInfos[i].worldTransform;
 
 			let wheelObject = this.wheels[i].wheelObject;
-			wheelObject.position.copy(Utils.threeVector(transform.position));
-			wheelObject.quaternion.copy(Utils.threeQuat(transform.quaternion));
+			const wheelPositionFinite = isFinite(transform.position.x) && isFinite(transform.position.y) && isFinite(transform.position.z);
+			const wheelRotation = transform.quaternion;
+			const wheelRotationLengthSq = wheelRotation.x * wheelRotation.x + wheelRotation.y * wheelRotation.y +
+				wheelRotation.z * wheelRotation.z + wheelRotation.w * wheelRotation.w;
+			if (wheelPositionFinite) wheelObject.position.copy(Utils.threeVector(transform.position));
+			if (isFinite(wheelRotationLengthSq) && wheelRotationLengthSq > 0.000001)
+			{
+				wheelObject.quaternion.copy(Utils.threeQuat(wheelRotation)).normalize();
+			}
 
 			let upAxisWorld = new CANNON.Vec3();
 			this.rayCastVehicle.getVehicleAxisWorld(this.rayCastVehicle.indexUpAxis, upAxisWorld);
@@ -130,6 +143,7 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 
 	public forceCharacterOut(): void
 	{
+		if (this.controllingCharacter === undefined || this.controllingCharacter === null) return;
 		this.controllingCharacter.modelContainer.visible = true;
 		this.controllingCharacter.exitVehicle();
 	}
@@ -201,7 +215,7 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	public setFirstPersonView(value: boolean): void
 	{
 		this.firstPerson = value;
-		if (this.controllingCharacter !== undefined) this.controllingCharacter.modelContainer.visible = !value;
+		if (this.controllingCharacter !== undefined && this.controllingCharacter !== null) this.controllingCharacter.modelContainer.visible = !value;
 
 		this.world.cameraOperator.firstPersonView = value;
 		if (value)
@@ -306,6 +320,7 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 
 	public setPosition(x: number, y: number, z: number): void
 	{
+		if (!isFinite(x) || !isFinite(y) || !isFinite(z)) return;
 		this.collision.position.x = x;
 		this.collision.position.y = y;
 		this.collision.position.z = z;
@@ -313,30 +328,33 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 
 	public setSteeringValue(val: number): void
 	{
+		const safeSteering = isFinite(val) ? val : 0;
 		this.wheels.forEach((wheel) =>
 		{
-			if (wheel.steering) this.rayCastVehicle.setSteeringValue(val, wheel.rayCastWheelInfoIndex);
+			if (wheel.steering) this.rayCastVehicle.setSteeringValue(safeSteering, wheel.rayCastWheelInfoIndex);
 		});
 	}
 
 	public applyEngineForce(force: number): void
 	{
+		const safeForce = isFinite(force) ? force : 0;
 		this.wheels.forEach((wheel) =>
 		{
 			if (this.drive === wheel.drive || this.drive === 'awd')
 			{
-				this.rayCastVehicle.applyEngineForce(force, wheel.rayCastWheelInfoIndex);
+				this.rayCastVehicle.applyEngineForce(safeForce, wheel.rayCastWheelInfoIndex);
 			}
 		});
 	}
 
 	public setBrake(brakeForce: number, driveFilter?: string): void
 	{
+		const safeBrake = isFinite(brakeForce) ? Math.max(0, brakeForce) : 0;
 		this.wheels.forEach((wheel) =>
 		{
 			if (driveFilter === undefined || driveFilter === wheel.drive)
 			{
-				this.rayCastVehicle.setBrake(brakeForce, wheel.rayCastWheelInfoIndex);
+				this.rayCastVehicle.setBrake(safeBrake, wheel.rayCastWheelInfoIndex);
 			}
 		});
 	}

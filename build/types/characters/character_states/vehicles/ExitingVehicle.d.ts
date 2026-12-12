@@ -4,4 +4,5 @@ import { ExitingStateBase } from './ExitingStateBase';
 export declare class ExitingVehicle extends ExitingStateBase {
     constructor(character: Character, seat: VehicleSeat);
     update(timeStep: number): void;
+    private getVehicleSpeed;
 }

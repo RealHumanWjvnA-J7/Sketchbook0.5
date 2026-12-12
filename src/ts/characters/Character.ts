@@ -11,6 +11,7 @@ import { EnteringVehicle } from './character_states/vehicles/EnteringVehicle';
 import { ExitingVehicle } from './character_states/vehicles/ExitingVehicle';
 import { OpenVehicleDoor as OpenVehicleDoor } from './character_states/vehicles/OpenVehicleDoor';
 import { Driving } from './character_states/vehicles/Driving';
+import { Sitting } from './character_states/vehicles/Sitting';
 import { ExitingAirplane } from './character_states/vehicles/ExitingAirplane';
 import { ICharacterAI } from '../interfaces/ICharacterAI';
 import { World } from '../world/World';
@@ -24,7 +25,7 @@ import { CapsuleCollider } from '../physics/colliders/CapsuleCollider';
 import { VehicleEntryInstance } from './VehicleEntryInstance';
 import { SeatType } from '../enums/SeatType';
 import { GroundImpactData } from './GroundImpactData';
-import { ClosestObjectFinder } from '../core/ClosestObjectFinder';
+// Vehicle entry uses a scored door search instead of vehicle-origin matching.
 import { Object3D } from 'three';
 import { EntityType } from '../enums/EntityType';
 
@@ -175,6 +176,8 @@ export class Character extends THREE.Object3D implements IWorldEntity
 
 	public setViewVector(vector: THREE.Vector3): void
 	{
+		if (!isFinite(vector.x) || !isFinite(vector.y) || !isFinite(vector.z)) return;
+		if (vector.lengthSq() < 0.000001) return;
 		this.viewVector.copy(vector).normalize();
 	}
 
@@ -190,6 +193,8 @@ export class Character extends THREE.Object3D implements IWorldEntity
 
 	public setPosition(x: number, y: number, z: number): void
 	{
+		if (!isFinite(x) || !isFinite(y) || !isFinite(z)) return;
+
 		if (this.physicsEnabled)
 		{
 			this.characterCapsule.body.previousPosition = new CANNON.Vec3(x, y, z);
@@ -226,7 +231,11 @@ export class Character extends THREE.Object3D implements IWorldEntity
 
 	public setOrientation(vector: THREE.Vector3, instantly: boolean = false): void
 	{
-		let lookVector = new THREE.Vector3().copy(vector).setY(0).normalize();
+		if (!isFinite(vector.x) || !isFinite(vector.y) || !isFinite(vector.z)) return;
+
+		let lookVector = new THREE.Vector3().copy(vector).setY(0);
+		if (lookVector.lengthSq() < 0.000001) return;
+		lookVector.normalize();
 		this.orientationTarget.copy(lookVector);
 		
 		if (instantly)
@@ -432,18 +441,20 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		// Sync physics/graphics
 		if (this.physicsEnabled)
 		{
-			this.position.set(
-				this.characterCapsule.body.interpolatedPosition.x,
-				this.characterCapsule.body.interpolatedPosition.y,
-				this.characterCapsule.body.interpolatedPosition.z
-			);
+			const interpolated = this.characterCapsule.body.interpolatedPosition;
+			if (isFinite(interpolated.x) && isFinite(interpolated.y) && isFinite(interpolated.z))
+			{
+				this.position.set(interpolated.x, interpolated.y, interpolated.z);
+			}
 		}
 		else {
 			let newPos = new THREE.Vector3();
 			this.getWorldPosition(newPos);
-
-			this.characterCapsule.body.position.copy(Utils.cannonVector(newPos));
-			this.characterCapsule.body.interpolatedPosition.copy(Utils.cannonVector(newPos));
+			if (isFinite(newPos.x) && isFinite(newPos.y) && isFinite(newPos.z))
+			{
+				this.characterCapsule.body.position.copy(Utils.cannonVector(newPos));
+				this.characterCapsule.body.interpolatedPosition.copy(Utils.cannonVector(newPos));
+			}
 		}
 
 		this.updateMatrixWorld();
@@ -577,7 +588,12 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	public getCameraRelativeMovementVector(): THREE.Vector3
 	{
 		const localDirection = this.getLocalMovementDirection();
-		const flatViewVector = new THREE.Vector3(this.viewVector.x, 0, this.viewVector.z).normalize();
+		const flatViewVector = new THREE.Vector3(
+			isFinite(this.viewVector.x) ? this.viewVector.x : 0,
+			0,
+			isFinite(this.viewVector.z) ? this.viewVector.z : 0
+		);
+		if (flatViewVector.lengthSq() < 0.000001) flatViewVector.set(0, 0, 1); else flatViewVector.normalize();
 
 		return Utils.appplyVectorMatrixXZ(flatViewVector, localDirection);
 	}
@@ -614,83 +630,80 @@ export class Character extends THREE.Object3D implements IWorldEntity
 
 	public findVehicleToEnter(wantsToDrive: boolean): void
 	{
-		// reusable world position variable
-		let worldPos = new THREE.Vector3();
-
-		// Find best vehicle
-		let vehicleFinder = new ClosestObjectFinder<Vehicle>(this.position, 10);
-		this.world.vehicles.forEach((vehicle) =>
+		interface EntryCandidate
 		{
-			vehicleFinder.consider(vehicle, vehicle.position);
-		});
-
-		if (vehicleFinder.closestObject === undefined && this.world.networkManager !== undefined && this.world.networkManager.inMultiplayer)
-		{
-			if (this.world.networkManager.requestRemoteVehicleToEnter(this.position, wantsToDrive)) return;
+			seat: VehicleSeat;
+			entryPoint: Object3D;
+			score: number;
 		}
 
-		if (vehicleFinder.closestObject !== undefined)
-		{
-			let vehicle = vehicleFinder.closestObject;
-			let vehicleEntryInstance = new VehicleEntryInstance(this);
-			vehicleEntryInstance.wantsToDrive = wantsToDrive;
+		const playerPosition = this.position.clone();
+		if (!isFinite(playerPosition.x) || !isFinite(playerPosition.y) || !isFinite(playerPosition.z)) return;
+		const worldPos = new THREE.Vector3();
+		const preferredType = wantsToDrive ? SeatType.Driver : SeatType.Passenger;
+		const fallbackType = wantsToDrive ? SeatType.Passenger : SeatType.Driver;
+		const maxApproachDistance = 14;
+		let bestOnVehicle: { vehicle: Vehicle; entry: EntryCandidate; score: number };
 
-			// Find best seat
-			let seatFinder = new ClosestObjectFinder<VehicleSeat>(this.position);
+		for (const vehicle of this.world.vehicles)
+		{
+			if (vehicle === null || vehicle === undefined) continue;
+			if (!isFinite(vehicle.position.x) || !isFinite(vehicle.position.y) || !isFinite(vehicle.position.z)) continue;
+			// Cheap rejection first; actual door distance still decides which car/seat wins.
+			if (playerPosition.distanceTo(vehicle.position) > maxApproachDistance + 8) continue;
+			vehicle.updateMatrixWorld(true);
+
+			let bestOnThisVehicle: EntryCandidate;
 			for (const seat of vehicle.seats)
 			{
-				if (wantsToDrive)
+				if (seat === null || seat === undefined || seat.occupiedBy !== null && seat.occupiedBy !== undefined) continue;
+				if (seat.type !== SeatType.Driver && seat.type !== SeatType.Passenger) continue;
+				if (seat.entryPoints === undefined || seat.entryPoints === null) continue;
+
+				for (const point of seat.entryPoints)
 				{
-					// Consider driver seats
-					if (seat.type === SeatType.Driver)
-					{
-						seat.seatPointObject.getWorldPosition(worldPos);
-						seatFinder.consider(seat, worldPos);
-					}
-					// Consider passenger seats connected to driver seats
-					else if (seat.type === SeatType.Passenger)
-					{
-						for (const connSeat of seat.connectedSeats)
-						{
-							if (connSeat.type === SeatType.Driver)
-							{
-								seat.seatPointObject.getWorldPosition(worldPos);
-								seatFinder.consider(seat, worldPos);
-								break;
-							}
-						}
-					}
-				}
-				else
-				{
-					// Consider passenger seats
-					if (seat.type === SeatType.Passenger)
-					{
-						seat.seatPointObject.getWorldPosition(worldPos);
-						seatFinder.consider(seat, worldPos);
-					}
-				}
-			}
-
-			if (seatFinder.closestObject !== undefined)
-			{
-				let targetSeat = seatFinder.closestObject;
-				vehicleEntryInstance.targetSeat = targetSeat;
-
-				let entryPointFinder = new ClosestObjectFinder<Object3D>(this.position);
-
-				for (const point of targetSeat.entryPoints) {
+					if (point === null || point === undefined) continue;
 					point.getWorldPosition(worldPos);
-					entryPointFinder.consider(point, worldPos);
-				}
+					if (!isFinite(worldPos.x) || !isFinite(worldPos.y) || !isFinite(worldPos.z)) continue;
 
-				if (entryPointFinder.closestObject !== undefined)
-				{
-					vehicleEntryInstance.entryPoint = entryPointFinder.closestObject;
-					this.triggerAction('up', true);
-					this.vehicleEntryInstance = vehicleEntryInstance;
+					const horizontalDistance = Math.sqrt(
+						(worldPos.x - playerPosition.x) * (worldPos.x - playerPosition.x) +
+						(worldPos.z - playerPosition.z) * (worldPos.z - playerPosition.z)
+					);
+					const totalDistance = worldPos.distanceTo(playerPosition);
+					if (totalDistance > maxApproachDistance) continue;
+
+					// Prefer the requested seat type, but never reject a free fallback
+					// seat when all preferred seats are occupied.
+					const typePenalty = seat.type === preferredType ? 0 : seat.type === fallbackType ? 0.6 : 1;
+					const score = horizontalDistance + totalDistance * 0.08 + typePenalty;
+					if (bestOnThisVehicle === undefined || score < bestOnThisVehicle.score)
+					{
+						bestOnThisVehicle = { seat: seat, entryPoint: point, score: score };
+					}
 				}
 			}
+
+			if (bestOnThisVehicle !== undefined && (bestOnVehicle === undefined || bestOnThisVehicle.score < bestOnVehicle.score))
+			{
+				bestOnVehicle = { vehicle: vehicle, entry: bestOnThisVehicle, score: bestOnThisVehicle.score };
+			}
+		}
+
+		if (bestOnVehicle !== undefined)
+		{
+			let vehicleEntryInstance = new VehicleEntryInstance(this);
+			vehicleEntryInstance.wantsToDrive = wantsToDrive;
+			vehicleEntryInstance.targetSeat = bestOnVehicle.entry.seat;
+			vehicleEntryInstance.entryPoint = bestOnVehicle.entry.entryPoint;
+			this.triggerAction('up', true);
+			this.vehicleEntryInstance = vehicleEntryInstance;
+			return;
+		}
+
+		if (this.world.networkManager !== undefined && this.world.networkManager.inMultiplayer)
+		{
+			this.world.networkManager.requestRemoteVehicleToEnter(playerPosition, wantsToDrive);
 		}
 	}
 
@@ -715,17 +728,30 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		this.setPhysicsEnabled(false);
 		(vehicle as unknown as THREE.Object3D).attach(this);
 
-		this.setPosition(seat.seatPointObject.position.x, seat.seatPointObject.position.y + 0.6, seat.seatPointObject.position.z);
+		const seatPosition = seat.seatPointObject.position.clone();
+		seatPosition.y += 0.6;
+		this.setPosition(seatPosition.x, seatPosition.y, seatPosition.z);
 		this.quaternion.copy(seat.seatPointObject.quaternion);
 
 		this.occupySeat(seat);
-		this.setState(new Driving(this, seat));
-
-		this.startControllingVehicle(vehicle, seat);
+		if (seat.type === SeatType.Driver)
+		{
+			// Driving constructor already calls startControllingVehicle; avoid
+			// transferring / resetting controls twice.
+			this.setState(new Driving(this, seat));
+		}
+		else
+		{
+			this.setState(new Sitting(this, seat));
+		}
 	}
 
 	public startControllingVehicle(vehicle: IControllable, seat: VehicleSeat): void
 	{
+		// Passengers share the ride, not vehicle controls. Only a claimed driver
+		// seat receives keyboard / physics input and `controllingCharacter`.
+		if (seat === null || seat === undefined || seat.type !== SeatType.Driver) return;
+
 		if (this.controlledObject !== vehicle)
 		{
 			this.transferControls(vehicle);
@@ -809,7 +835,16 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	{
 		if (this.occupyingSeat !== null)
 		{
-			this.occupyingSeat.occupiedBy = null;
+			const leavingSeat = this.occupyingSeat;
+			if (leavingSeat.remoteClaim !== null && leavingSeat.remoteClaim !== undefined)
+			{
+				if (this.world.networkManager !== undefined && this.world.networkManager !== null)
+				{
+					this.world.networkManager.releaseRemoteVehicleSeat(leavingSeat.remoteClaim);
+				}
+				leavingSeat.remoteClaim = null;
+			}
+			leavingSeat.occupiedBy = null;
 			this.occupyingSeat = null;
 		}
 	}

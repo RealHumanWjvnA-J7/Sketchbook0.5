@@ -6,6 +6,13 @@ export declare class VehicleEntryInstance {
     targetSeat: VehicleSeat;
     entryPoint: THREE.Object3D;
     wantsToDrive: boolean;
+    private blockedTime;
+    private lastHorizontalDistance;
+    private avoidanceSide;
+    private avoidanceSteering;
+    private approachTime;
+    private readonly arrivalRadius;
+    private readonly entryHeightTolerance;
     constructor(character: Character);
     update(timeStep: number): void;
 }

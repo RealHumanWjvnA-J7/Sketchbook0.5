@@ -22,6 +22,9 @@ export class VehicleSeat
 	public door: VehicleDoor;
 
 	public occupiedBy: Character = null;
+	// Present for claims into a rendered remote vehicle; local vehicle seats
+	// leave this unset. NetworkManager releases it when the seat is vacated.
+	public remoteClaim: { ownerUid: string; vehicleKey: string; seatName: string } = null;
 
 	constructor(vehicle: IControllable, object: THREE.Object3D, gltf: any)
 	{

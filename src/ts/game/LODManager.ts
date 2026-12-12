@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { World } from '../world/World';
+import { Character } from '../characters/Character';
 import { IUpdatable } from '../interfaces/IUpdatable';
 
 /**
@@ -28,10 +29,12 @@ export class LODManager implements IUpdatable
 		this.world = world;
 	}
 
-	public update(timeStep: number): void
+	public update(timeStep: number, unscaledTimeStep?: number): void
 	{
-		// Run at ~15 Hz; distance LOD doesn't need per-frame evaluation
-		this.frameCounter += timeStep;
+		// Run at ~15 Hz independently of game speed; distance LOD doesn't need
+		// per-frame evaluation and should keep working when physics timeScale=0.
+		const realTimeStep = typeof unscaledTimeStep === 'number' && isFinite(unscaledTimeStep) ? unscaledTimeStep : timeStep;
+		this.frameCounter += isFinite(realTimeStep) ? Math.max(0, realTimeStep) : 1 / 15;
 		if (this.frameCounter < (1 / 15)) return;
 		this.frameCounter = 0;
 
@@ -47,11 +50,11 @@ export class LODManager implements IUpdatable
 			return;
 		}
 
-		const renderDistance = typeof params.Object_Render_Distance === 'number' ? params.Object_Render_Distance : 300;
-		const shadowDistance = typeof params.Shadow_LOD_Distance === 'number' ? params.Shadow_LOD_Distance : 120;
+		const renderDistance = typeof params.Object_Render_Distance === 'number' && isFinite(params.Object_Render_Distance) ? params.Object_Render_Distance : 300;
+		const shadowDistance = typeof params.Shadow_LOD_Distance === 'number' && isFinite(params.Shadow_LOD_Distance) ? params.Shadow_LOD_Distance : 120;
 
-		const cameraPosition = new THREE.Vector3();
-		this.world.camera.getWorldPosition(cameraPosition);
+		const focusPosition = new THREE.Vector3();
+		this.getFocusPosition(focusPosition);
 
 		const worldPos = new THREE.Vector3();
 		const worldScale = new THREE.Vector3();
@@ -83,20 +86,20 @@ export class LODManager implements IUpdatable
 					if (mesh.geometry.boundingSphere !== null)
 					{
 						geometryCenter.copy(mesh.geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
-						distance = geometryCenter.distanceTo(cameraPosition);
+						distance = geometryCenter.distanceTo(focusPosition);
 						radius = mesh.geometry.boundingSphere.radius * maxScale;
 					}
 					else
 					{
 						mesh.getWorldPosition(worldPos);
-						distance = worldPos.distanceTo(cameraPosition);
+						distance = worldPos.distanceTo(focusPosition);
 						radius = this.getBoundingRadius(mesh) * maxScale;
 					}
 				}
 				else
 				{
 					mesh.getWorldPosition(worldPos);
-					distance = worldPos.distanceTo(cameraPosition);
+					distance = worldPos.distanceTo(focusPosition);
 				}
 			}
 			catch (e) { return; }
@@ -184,6 +187,32 @@ export class LODManager implements IUpdatable
 				}
 			}
 		});
+	}
+
+	/** Per-client LOD is centred on the local player, never on the render camera. */
+	private getFocusPosition(target: THREE.Vector3): void
+	{
+		const receiver = this.world.inputManager?.inputReceiver as any;
+		let character: Character = null;
+
+		if (receiver !== undefined && receiver !== null)
+		{
+			if (receiver.characterCapsule !== undefined) character = receiver as Character;
+			else if (receiver.controllingCharacter !== undefined && receiver.controllingCharacter !== null)
+			{
+				character = receiver.controllingCharacter as Character;
+			}
+		}
+		if (character === null && this.world.characters.length > 0) character = this.world.characters[0];
+
+		if (character !== null)
+		{
+			character.getWorldPosition(target);
+			if (isFinite(target.x) && isFinite(target.y) && isFinite(target.z)) return;
+		}
+
+		// Only scenes with no player (for example, a menu scene) may use camera LOD.
+		this.world.camera.getWorldPosition(target);
 	}
 
 	private remember(mesh: THREE.Mesh): void

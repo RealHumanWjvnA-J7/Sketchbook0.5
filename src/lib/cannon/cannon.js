@@ -4537,7 +4537,12 @@ Quaternion.prototype.normalize = function(){
         this.x = 0;
         this.y = 0;
         this.z = 0;
-        this.w = 0;
+        this.w = 1;
+    } else if ( !isFinite(l) ) {
+        this.x = 0;
+        this.y = 0;
+        this.z = 0;
+        this.w = 1;
     } else {
         l = 1 / l;
         this.x *= l;
@@ -4755,8 +4760,9 @@ Quaternion.prototype.slerp = function (toQuat, t, target) {
 
     var omega, cosom, sinom, scale0, scale1;
 
-    // calc cosine
+    // calc cosine. Clamp floating-point drift before acos / sqrt.
     cosom = ax * bx + ay * by + az * bz + aw * bw;
+    if ( !isFinite(cosom) ) cosom = 1.0;
 
     // adjust signs (if necessary)
     if ( cosom < 0.0 ) {
@@ -4766,6 +4772,7 @@ Quaternion.prototype.slerp = function (toQuat, t, target) {
         bz = - bz;
         bw = - bw;
     }
+    if ( cosom > 1.0 ) cosom = 1.0;
 
     // calculate coefficients
     if ( (1.0 - cosom) > 0.000001 ) {
@@ -5083,7 +5090,7 @@ Vec3.prototype.crossmat = function(){
 Vec3.prototype.normalize = function(){
     var x=this.x, y=this.y, z=this.z;
     var n = Math.sqrt(x*x + y*y + z*z);
-    if(n>0.0){
+    if(isFinite(n) && n>0.0){
         var invN = 1/n;
         this.x *= invN;
         this.y *= invN;
@@ -5107,7 +5114,7 @@ Vec3.prototype.unit = function(target){
     target = target || new Vec3();
     var x=this.x, y=this.y, z=this.z;
     var ninv = Math.sqrt(x*x + y*y + z*z);
-    if(ninv>0.0){
+    if(isFinite(ninv) && ninv>0.0){
         ninv = 1.0/ninv;
         target.x = x * ninv;
         target.y = y * ninv;
@@ -10258,7 +10265,7 @@ function Trimesh(vertices, indices) {
      * @property indices
      * @type {Array}
      */
-    this.indices = new Int16Array(indices);
+    this.indices = new Uint32Array(indices);
 
     /**
      * The normals data.

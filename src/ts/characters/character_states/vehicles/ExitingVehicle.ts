@@ -17,10 +17,12 @@ export class ExitingVehicle extends ExitingStateBase
 	{
 		super(character, seat);
 
-		this.exitPoint = seat.entryPoints[0];
+		this.exitPoint = seat.entryPoints !== undefined && seat.entryPoints !== null && seat.entryPoints[0] !== undefined
+			? seat.entryPoints[0]
+			: seat.seatPointObject;
 
 		this.endPosition.copy(this.exitPoint.position);
-		this.endPosition.y += 0.52;
+		this.endPosition.y += this.exitPoint === seat.seatPointObject ? 0.12 : 0.52;
 
 		const side = Utils.detectRelativeSide(seat.seatPointObject, this.exitPoint);
 		if (side === Side.Left)
@@ -41,14 +43,14 @@ export class ExitingVehicle extends ExitingStateBase
 		{
 			this.detachCharacterFromVehicle();
 
-			this.seat.door.physicsEnabled = true;
+			if (this.seat.door) this.seat.door.physicsEnabled = true;
 
 			if (!this.character.rayHasHit)
 			{
 				this.character.setState(new Falling(this.character));
 				this.character.leaveSeat();
 			}
-			else if ((this.vehicle as unknown as Vehicle).collision.velocity.length() > 1)
+			else if (this.getVehicleSpeed() > 1)
 			{
 				this.character.setState(new DropRolling(this.character));
 				this.character.leaveSeat();
@@ -81,5 +83,14 @@ export class ExitingVehicle extends ExitingStateBase
 			this.updateEndRotation();
 			THREE.Quaternion.slerp(this.startRotation, this.endRotation, this.character.quaternion, smoothFactor);
 		}
+	}
+
+	private getVehicleSpeed(): number
+	{
+		const collision = (this.vehicle as unknown as Vehicle).collision;
+		if (collision === undefined || collision === null || collision.velocity === undefined) return 0;
+		const velocity = collision.velocity;
+		if (!isFinite(velocity.x) || !isFinite(velocity.y) || !isFinite(velocity.z)) return 0;
+		return velocity.length();
 	}
 }

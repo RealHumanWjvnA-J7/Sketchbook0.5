@@ -17,7 +17,9 @@ export declare class LODManager implements IUpdatable {
     private lodReceiveDisabled;
     private frameCounter;
     constructor(world: World);
-    update(timeStep: number): void;
+    update(timeStep: number, unscaledTimeStep?: number): void;
+    /** Per-client LOD is centred on the local player, never on the render camera. */
+    private getFocusPosition;
     private remember;
     private restoreAll;
     private getBoundingRadius;

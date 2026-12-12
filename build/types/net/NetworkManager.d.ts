@@ -63,6 +63,7 @@ export declare class NetworkManager {
     private remotePlayerBodies;
     private remoteVehicleBodies;
     private remoteVehicleMeta;
+    private remoteSeatClaims;
     private playerSyncTimer;
     private publishedVehicleKeys;
     private publishedSpawnCount;
@@ -101,6 +102,11 @@ export declare class NetworkManager {
     private syncRemotePlayer;
     private findPublishedVehicle;
     private handleVehicleRequest;
+    private findFreeSeat;
+    private hasAnySharedOccupants;
+    private claimSharedSeat;
+    private releaseRemoteSeatClaim;
+    releaseRemoteSeatClaimsForUid(uid: string): void;
     findRemoteCarCandidate(position: THREE.Vector3, maxDistance?: number): {
         ownerUid: string;
         vehicleKey: string;
@@ -108,6 +114,13 @@ export declare class NetworkManager {
         distance: number;
     } | null;
     requestRemoteVehicleToEnter(position: THREE.Vector3, wantsToDrive?: boolean): boolean;
+    releaseRemoteVehicleSeat(claim: {
+        ownerUid: string;
+        vehicleKey: string;
+        key?: string;
+        seatName: string;
+    }): void;
+    private receiveSeatClaim;
     private receiveTransferredCar;
     private trackSend;
     private noteReceive;

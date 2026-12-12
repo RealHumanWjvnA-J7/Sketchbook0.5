@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import * as Utils from '../../core/FunctionLibrary';
 import {ICollider} from '../../interfaces/ICollider';
 import {Object3D} from 'three';
-import { threeToCannon } from '../../../lib/utils/three-to-cannon';
 
 export class TrimeshCollider implements ICollider
 {
@@ -14,12 +13,30 @@ export class TrimeshCollider implements ICollider
 
 	constructor(mesh: Object3D, options: any)
 	{
-		this.mesh = mesh.clone();
+		const sourceMesh = mesh as THREE.Mesh;
+		sourceMesh.updateWorldMatrix(true, false);
+
+		let geometry: THREE.Geometry;
+		if ((sourceMesh.geometry as any).isBufferGeometry)
+		{
+			geometry = new THREE.Geometry();
+			(geometry as any).fromBufferGeometry(sourceMesh.geometry);
+		}
+		else
+		{
+			geometry = (sourceMesh.geometry as any).clone();
+		}
+
+		// Cannon receives world-space triangles. Applying matrixWorld here also
+		// preserves nested transforms and scene scaling. Body transform remains
+		// identity so it is not applied twice.
+		geometry.applyMatrix4(sourceMesh.matrixWorld);
+		this.mesh = new THREE.Mesh(geometry);
 
 		let defaults = {
 			mass: 0,
-			position: mesh.position,
-			rotation: mesh.quaternion,
+			position: new CANNON.Vec3(),
+			rotation: new CANNON.Quaternion(0, 0, 0, 1),
 			friction: 0.3
 		};
 		options = Utils.setDefaults(options, defaults);
@@ -27,21 +44,32 @@ export class TrimeshCollider implements ICollider
 
 		let mat = new CANNON.Material('triMat');
 		mat.friction = options.friction;
-		// mat.restitution = 0.7;
 
-		let shape = threeToCannon(this.mesh, {type: threeToCannon.Type.MESH});
-		// shape['material'] = mat;
+		let shape: any = null;
+		if (geometry.vertices.length > 0 && geometry.faces.length > 0)
+		{
+			const vertices: number[] = [];
+			const indices: number[] = [];
+			for (const vertex of geometry.vertices) vertices.push(vertex.x, vertex.y, vertex.z);
+			for (const face of geometry.faces) indices.push(face.a, face.b, face.c);
 
-		// Add phys sphere
+			// CANNON ships Trimesh but old TypeScript definitions omit it.
+			const Trimesh = (CANNON as any).Trimesh;
+			shape = new Trimesh(vertices, indices);
+		}
+		else
+		{
+			console.warn('TrimeshCollider: mesh has no triangle geometry; collision was skipped.');
+		}
+
 		let physBox = new CANNON.Body({
 			mass: options.mass,
-			position: options.position,
-			quaternion: options.rotation,
-			shape: shape
+			position: new CANNON.Vec3(),
+			quaternion: new CANNON.Quaternion(0, 0, 0, 1),
+			shape: shape || undefined
 		});
 
 		physBox.material = mat;
-
 		this.body = physBox;
 	}
 }

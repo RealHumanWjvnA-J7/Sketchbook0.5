@@ -51,7 +51,8 @@ export class VehicleSpawnPoint implements ISpawnPoint
 				{
 					let character = new Character(charModel);
 					world.add(character);
-					character.teleportToVehicle(vehicle, vehicle.seats[0]);
+					const driverSeat = vehicle.seats.find((seat) => seat.type === 'driver') || vehicle.seats[0];
+					if (driverSeat !== undefined) character.teleportToVehicle(vehicle, driverSeat);
 
 					if (this.driver === 'player')
 					{

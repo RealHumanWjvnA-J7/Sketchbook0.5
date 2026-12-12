@@ -66,7 +66,11 @@ export class Sitting extends CharacterStateBase
 	{
 		if (this.character.actions.seat_switch.justPressed && this.seat.connectedSeats.length > 0)
 		{
-			this.character.setState(new SwitchingSeats(this.character, this.seat, this.seat.connectedSeats[0]));
+			const currentSeat = this.seat;
+			const availableSeats = currentSeat.connectedSeats.filter((seat) => seat.occupiedBy === null || seat.occupiedBy === undefined);
+			// `SwitchingSeats` first releases currentSeat; accept it in the list
+			// only when checking targets, and never overwrite another occupant.
+			if (availableSeats.length > 0) this.character.setState(new SwitchingSeats(this.character, currentSeat, availableSeats[0]));
 		}
 
 		if (this.character.actions.enter.justPressed)

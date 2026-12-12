@@ -8,15 +8,15 @@ export abstract class SimulatorBase
 	
 	constructor(fps: number, mass: number, damping: number)
 	{
-		this.mass = mass;
-		this.damping = damping;
-		this.frameTime = 1 / fps;
+		this.mass = isFinite(mass) && mass > 0.000001 ? mass : 1;
+		this.damping = isFinite(damping) ? damping : 0.5;
+		this.frameTime = isFinite(fps) && fps > 0 ? 1 / fps : 1 / 60;
 		this.offset = 0;
 	}
 
 	public setFPS(value: number): void
 	{
-		this.frameTime = 1 / value;
+		this.frameTime = isFinite(value) && value > 0 ? 1 / value : 1 / 60;
 	}
 
 	public lastFrame(): any
@@ -30,11 +30,19 @@ export abstract class SimulatorBase
 	 */
 	public generateFrames(timeStep: number): void
 	{
-		// Update cache
-		// Find out how many frames needs to be generated
+		if (!isFinite(timeStep) || timeStep <= 0 || !isFinite(this.offset)) { this.offset = 0; return; }
+
+		// Update cache. Bound catch-up work after a paused tab / invalid frame;
+		// huge accumulated time must not freeze or poison animation physics.
 		let totalTimeStep = this.offset + timeStep;
 		let framesToGenerate = Math.floor(totalTimeStep / this.frameTime);
-		this.offset = totalTimeStep % this.frameTime;
+		if (!isFinite(framesToGenerate)) { this.offset = 0; return; }
+		if (framesToGenerate > 240)
+		{
+			framesToGenerate = 240;
+			this.offset = 0;
+		}
+		else this.offset = totalTimeStep % this.frameTime;
 
 		// Generate simulation frames
 		if (framesToGenerate > 0)

@@ -19,7 +19,7 @@ npm run build
 
 Production files land in `build/`. `tools/run-webpack.js` handles webpack 4 + Node 17+ OpenSSL.
 
-`index.html` loads `build/assets/world.glb`.
+`index.html` loads `build/assets/world.glb`. The complete original scene, physics, scenario spawns, checkpoints, and navigation are uniformly expanded by **3.25×** (`MAP_EXPANSION_FACTOR` in `src/ts/world/World.ts`); vehicles, characters, camera scale, and player-spawned vehicles are unchanged. Out-of-bounds limits, render far plane, and render-LOD maximums are adjusted for the larger map.
 
 ## Play online from the web
 
@@ -60,6 +60,10 @@ Singleplayer scenarios from `world.glb`:
 - Free Roam (aviation)
 - **Harbor island** — island free roam with ring road, jumps, half-pipe, lookout, lighthouse, pier, and bridge
 - **Island race** — race around the Harbor island ring road
+
+## Physics accuracy
+
+Frame deltas are finite + clamped; Cannon accumulators, vectors, quaternions, rendered poses, and wheel poses are checked before reuse. Quaternions are normalized; trigonometric inputs are clamped; zero-length directions fall back safely. Angle helpers normalize inputs instead of returning `NaN`. Non-finite body state is recovered without creating fake collisions. Steering uses horizontal drift, absolute speed, safe denominators, and corrected speed clamps. Braking applies to all wheels. Box + trimesh scene collision use transformed world geometry, scene scaling, and (for Cannon trimeshes) 32-bit indices. Spring simulators reject invalid time steps + catch-up explosions and sanitize invalid numeric inputs.
 
 ## Collision
 
@@ -105,7 +109,7 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
 - Lobbies are backed by Firebase Realtime Database presence.
 - Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state; pose rendering lerps at render time from 60 Hz packets.
 - Vehicle pose sync; remote cars, trucks, vans, coupes, hatchbacks, off-road vehicles, planes, helicopters render with real models + synced wheels.
-- All car-based vehicles can be claimed/entered; owner removes shared vehicle + transfers it + no duplicate.
+- All car-based vehicles can be claimed/entered. Empty shared cars retain the ownership-transfer flow for a driver; **multiseat** remote claims reserve individual free seats in place. One driver can share a car with any available passengers; claims are per seat rather than per vehicle, no occupied seat is overwritten, no duplicate is created, and seats are released on exit / disconnect. Only the driver receives vehicle controls.
 - Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**.
 - Text chat: Global + Proximity.
 - Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. **Push-to-talk** + in-game toggle. Microphone permission required.
@@ -127,7 +131,7 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 | `W A S D` | Move / steer |
 | `Shift` | Sprint |
 | `Space` | Jump / handbrake |
-| `F` / `G` | Enter vehicle |
+| `F` / `G` | Enter nearest free **driver** / **passenger** seat (scored door matching + obstacle-aware auto-approach; falls back to any free seat) |
 | `F` | Exit vehicle |
 | `V` | Car camera / first-person toggle |
 | `R` | Reset flipped vehicle upright |
@@ -139,6 +143,8 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 | `Shift + H` | Main menu |
 
 No scroll-to-change-time. Time Scale is in Settings.
+
+**Object + shadow LOD are per-client and centered on the local player**, not on a shared camera or another client's location. LOD uses transformed geometry bounding spheres + hysteresis, restores original visibility/shadows when disabled or back in range, and continues when game time scale is zero. In a menu scene with no player, camera LOD is a fallback.
 
 ## Shadows
 
