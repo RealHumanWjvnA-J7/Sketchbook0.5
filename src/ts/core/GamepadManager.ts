@@ -143,9 +143,8 @@ export class GamepadManager
 			if (rightX !== 0 || rightY !== 0)
 			{
 				const safeTimeStep = isFinite(timeStep) ? Math.max(0, Math.min(timeStep, .1)) : 1 / 60;
-				const mouseSensitivityValue = Number(params.Mouse_Sensitivity);
-				const mouseSensitivity = isFinite(mouseSensitivityValue) ? mouseSensitivityValue : .3;
-				const sensitivity = this.controllerSensitivity() * mouseSensitivity * 240;
+				// Controller camera has its own speed; keyboard/mouse sensitivity stays untouched.
+				const sensitivity = this.controllerSensitivity() * this.cameraSensitivity() * 240;
 				const deltaX = rightX * sensitivity * safeTimeStep;
 				let deltaY = rightY * sensitivity * safeTimeStep;
 				if (params.Controller_Invert_Y === true) deltaY = -deltaY;
@@ -248,8 +247,8 @@ export class GamepadManager
 			if (receiver.characterCapsule !== undefined)
 			{
 				add('left', left); add('right', right); add('up', up); add('down', down);
-				add('run', buttons[BUTTON_LEFT_STICK] === true); // RB is reserved for enter; LB opens menu
-				add('jump', buttons[BUTTON_A] === true);
+				add('run', buttons[BUTTON_LEFT_STICK] === true); // RB enters; LB opens menu
+				add('jump', buttons[BUTTON_A] === true || buttons[BUTTON_Y] === true);	// jump = Y; A retained as alias
 				add('enter', buttons[BUTTON_RB] === true);
 				add('enter_passenger', buttons[BUTTON_B] === true);
 			}
@@ -270,9 +269,10 @@ export class GamepadManager
 			add('throttle', rightTrigger > .05);	// RT accelerate
 			add('reverse', leftTrigger > .05);	// LT brake/reverse
 			add('brake', leftTrigger > .05 || buttons[BUTTON_B] === true); // LT + B brake
+			add('jump', buttons[BUTTON_Y] === true);	// jump = Y; A also works on foot
 			add('exitVehicle', buttons[BUTTON_RB] === true);	// RB enter/exit
-			add('seat_switch', buttons[BUTTON_VIEW] === true);
-			add('resetFlip', buttons[BUTTON_Y] === true);
+			add('seat_switch', buttons[BUTTON_LEFT_STICK] === true);
+			add('resetFlip', buttons[BUTTON_VIEW] === true);	// Y moved jump; View reset
 			add('view', buttons[BUTTON_RIGHT_STICK] === true);
 		}
 		else if (receiver.entityType === EntityType.Airplane)
@@ -480,6 +480,12 @@ export class GamepadManager
 	{
 		const value = Number(this.inputManager.world?.params?.Controller_Sensitivity);
 		return isFinite(value) && value > 0 ? Math.max(.1, Math.min(3, value)) : 1;
+	}
+
+	private cameraSensitivity(): number
+	{
+		const value = Number(this.inputManager.world?.params?.Controller_Camera_Sensitivity);
+		return isFinite(value) && value > 0 ? Math.max(.1, Math.min(8, value)) : 6;
 	}
 
 	private axis(pad: Gamepad, index: number): number

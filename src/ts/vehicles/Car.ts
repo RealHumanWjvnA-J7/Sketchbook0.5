@@ -75,13 +75,14 @@ export class Car extends Vehicle implements IControllable
 			'brake': new KeyBinding('Space'),
 			'left': new KeyBinding('KeyA'),
 			'right': new KeyBinding('KeyD'),
+			'jump': new KeyBinding(),	// controller Y; keyboard can call triggerAction('jump')
 			'resetFlip': new KeyBinding('KeyR'),
 			'exitVehicle': new KeyBinding('KeyF'),
 			'seat_switch': new KeyBinding('KeyX'),
 			'view': new KeyBinding('KeyV'),
 		};
 
-		this.steeringSimulator = new SpringSimulator(60, 4, 0.75);
+		this.steeringSimulator = new SpringSimulator(60, 10, 0.6);
 	}
 
 	public noDirectionPressed(): boolean
@@ -184,6 +185,19 @@ export class Car extends Vehicle implements IControllable
 	}
 
 	/** Reset car upright in place (no automatic flip recovery). */
+	/** Lift the chassis vertically when at least one wheel is on the ground. */
+	public jumpVehicle(jumpSpeed: number = 4.8): void
+	{
+		if (this.rayCastVehicle.numWheelsOnGround <= 0) return;
+		if (!isFinite(jumpSpeed)) jumpSpeed = 4.8;
+		const body = this.collision;
+		body.velocity.y += Math.max(0, jumpSpeed);
+		body.position.y += .03;
+		(body as any).previousPosition.y += .03;
+		body.interpolatedPosition.y += .03;
+		body.wakeUp();
+	}
+
 	public resetFlip(): void
 	{
 		const body = this.collision;
@@ -290,8 +304,8 @@ export class Car extends Vehicle implements IControllable
 			? Utils.getSignedAngleBetweenVectors(Utils.threeVector(velocity), horizontalForward)
 			: 0;
 
-		const maxSteerVal = 1.15;
-		let speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) * 0.22, 1, 100);
+		const maxSteerVal = .8;
+		let speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) * 0.3, 1, 100);
 		const controllerSteering = isFinite(this.controllerSteering) ? THREE.MathUtils.clamp(this.controllerSteering, -1.5, 1.5) : 0;
 		const keyboardSteering = (this.actions.right.isPressed ? 1 : 0) - (this.actions.left.isPressed ? 1 : 0);
 		const steeringInput = THREE.MathUtils.clamp(controllerSteering + keyboardSteering, -1.5, 1.5);
@@ -322,6 +336,10 @@ export class Car extends Vehicle implements IControllable
 
 		const brakeForce = 1000000;
 
+		if (this.actions.jump !== undefined && this.actions.jump.justPressed)
+		{
+			this.jumpVehicle();
+		}
 		if (this.actions.resetFlip !== undefined && this.actions.resetFlip.justPressed)
 		{
 			this.resetFlip();

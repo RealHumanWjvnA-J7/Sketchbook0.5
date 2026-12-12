@@ -313,6 +313,7 @@ export class MenuManager
 			{ key: 'Controller_Enabled', label: 'Xbox / Gamepad Controller', section: 'Controls' },
 			{ key: 'Controller_Deadzone', label: 'Controller Deadzone', section: 'Controls', min: 0, max: 0.45, step: 0.01 },
 			{ key: 'Controller_Sensitivity', label: 'Controller Sensitivity', section: 'Controls', min: 0.1, max: 3, step: 0.05 },
+			{ key: 'Controller_Camera_Sensitivity', label: 'Controller Camera Sensitivity', section: 'Controls', min: 0.1, max: 8, step: 0.1 },
 			{ key: 'Controller_Invert_Y', label: 'Controller Invert Y', section: 'Controls' },
 
 			// World

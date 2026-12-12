@@ -40,6 +40,7 @@ export declare class GamepadManager {
     private announce;
     private deadzone;
     private controllerSensitivity;
+    private cameraSensitivity;
     private axis;
     private trigger;
 }

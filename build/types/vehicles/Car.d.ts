@@ -22,6 +22,8 @@ export declare class Car extends Vehicle implements IControllable {
     noDirectionPressed(): boolean;
     update(timeStep: number): void;
     /** Reset car upright in place (no automatic flip recovery). */
+    /** Lift the chassis vertically when at least one wheel is on the ground. */
+    jumpVehicle(jumpSpeed?: number): void;
     resetFlip(): void;
     shiftUp(): void;
     shiftDown(): void;

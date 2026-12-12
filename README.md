@@ -130,7 +130,7 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 
 ## Xbox controller
 
-**Xbox Series X/S, Xbox One, Xbox 360, Xbox Wireless, and standard XInput controllers** are supported through the browser Gamepad API. Connect before or after launching; hot-plug and disconnect release held actions. Keyboard + mouse remain fully usable and OR with controller-held controls. **Settings → Controls** has Controller Enabled, Deadzone, Sensitivity, and Invert Y. No controller remapping file or server setup is needed.
+**Xbox Series X/S, Xbox One, Xbox 360, Xbox Wireless, and standard XInput controllers** are supported through the browser Gamepad API. Connect before or after launching; hot-plug and disconnect release held actions. Keyboard + mouse remain fully usable and OR with controller-held controls. **Settings → Controls** has Controller Enabled, Deadzone, Sensitivity, **Camera Sensitivity (6× default)**, and Invert Y. No controller remapping file or server setup is needed.
 
 ### Gameplay
 
@@ -141,21 +141,21 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 | **RT** | — | **Accelerate** | Accelerate / ascend |
 | **LT** | — | **Brake + reverse** | Brake / reverse |
 | **B** | Enter passenger | **Brake** | Brake in aircraft; B or LT or A descend in helicopter |
-| **A** | **Jump** | — | Brake; A + LT descend in helicopter |
+| **A** | **Jump alias** | **Jump** | Brake; A + LT descend in helicopter |
 | **X** | **Push-to-talk** | **Push-to-talk** | **Push-to-talk** |
 | **RB** | **Enter** | **Exit** | **Enter / exit** inside; **enter** on foot |
 | **LB** | **Open / close menu** | **Open / close menu** | **Open / close menu** |
-| Y | — | Reset flip | — |
+| **Y** | **Jump** | **Jump** | — |
 | LS click | Sprint | — | Wheel brake in aircraft; fast in free camera |
 | RS click | — | First-person toggle | First-person toggle |
 | **D-pad up** | **Car spawner** | **Car spawner** | **Car spawner** |
 | **D-pad left** | **Chat** | **Chat** | **Chat** |
 | D-pad right / down | Secondary movement where available | Secondary movement where available | Aircraft yaw |
-| View | Spawn chooser | Spawn chooser | Spawn chooser |
+| View | Spawn chooser | Reset flip | Reset in vehicle where supported |
 | Menu / Guide | Main menu | Main menu | Main menu |
 | Share (Series X/S when exposed) | Chat | Chat | Chat |
 
-Controller steering includes deadzone, curved response, analog magnitude, safe speed scaling, faster response, disconnected-pad release, context-sensitive driving, and independent voice push-to-talk. RB enter prefers a free driver seat; **B** on foot requests a free passenger seat; B inside cars brakes.
+Controller steering includes deadzone, curved response, analog magnitude, safe speed scaling + drift correction, disconnected-pad release, and context-sensitive driving. Original car steering angle, spring damping, maximum steering, speed scaling, and reset/direction logic are retained. Independent voice push-to-talk uses **X**. RB enter prefers a free driver seat; **B** on foot requests a free passenger seat; B inside cars brakes.
 
 ### Menu
 

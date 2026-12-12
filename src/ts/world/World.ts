@@ -790,6 +790,7 @@ export class World
 			Controller_Enabled: true,
 			Controller_Deadzone: 0.15,
 			Controller_Sensitivity: 1,
+			Controller_Camera_Sensitivity: 6,
 			Controller_Invert_Y: false,
 			Time_Scale: 1,
 			Shadows: true,
@@ -915,6 +916,7 @@ export class World
 		controlsFolder.add(this.params, 'Controller_Enabled');
 		controlsFolder.add(this.params, 'Controller_Deadzone', 0, .45).step(.01);
 		controlsFolder.add(this.params, 'Controller_Sensitivity', .1, 3).step(.05);
+		controlsFolder.add(this.params, 'Controller_Camera_Sensitivity', .1, 8).step(.1);
 		controlsFolder.add(this.params, 'Controller_Invert_Y');
 
 		const chatFolder = settingsFolder.addFolder('Chat');
