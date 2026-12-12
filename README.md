@@ -19,7 +19,7 @@ npm run build
 
 Production files land in `build/`. `tools/run-webpack.js` handles webpack 4 + Node 17+ OpenSSL.
 
-`index.html` loads `build/assets/world.glb`. The complete original scene, physics, scenario spawns, checkpoints, and navigation are uniformly expanded by **3.25×** (`MAP_EXPANSION_FACTOR` in `src/ts/world/World.ts`); vehicles, characters, camera scale, and player-spawned vehicles are unchanged. Out-of-bounds limits, render far plane, and render-LOD maximums are adjusted for the larger map.
+`index.html` loads `build/assets/world.glb`. Original scene geometry, physics, scenario spawns, checkpoints, navigation, scale, and object size remain **unchanged at 1×**. `src/ts/world/ExpandedContent.ts` adds **three separate areas + scenarios** in empty space: **Expanded Playground**, **Expanded Hills**, and **Expanded Race**, with rendered obstacles, Cannon collision, player/vehicle spawns, connecting bridges, and a 32-checkpoint race path. Content expansion does **not** scale the existing map. Out-of-bounds limits are expanded only around added areas; render-LOD maximums allow finding the additional content.
 
 ## Play online from the web
 

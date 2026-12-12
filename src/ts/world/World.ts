@@ -38,8 +38,7 @@ import { CarSpawner } from '../game/CarSpawner';
 import { LODManager } from '../game/LODManager';
 import { NetworkManager } from '../net/NetworkManager';
 import { MenuManager } from '../ui/MenuManager';
-
-export const MAP_EXPANSION_FACTOR = 3.25;
+import { addExpandedContent } from './ExpandedContent';
 
 function finiteVector(vector: any): boolean
 {
@@ -178,7 +177,7 @@ export class World
 
 		// Three.js scene
 		this.graphicsWorld = new THREE.Scene();
-		this.camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1010 * MAP_EXPANSION_FACTOR);
+		this.camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1010);
 
 		// Passes
 		let renderPass = new RenderPass( this.graphicsWorld, this.camera );
@@ -416,18 +415,20 @@ export class World
 	{
 		if (!finiteVector(position)) return true;
 
-		const scale = MAP_EXPANSION_FACTOR;
-		const inside = position.x > -211.882 * scale && position.x < 211.882 * scale &&
-					position.z > -169.098 * scale && position.z < 153.232 * scale &&
-					position.y > 0.107 * scale;
-		let belowSeaLevel = position.y < 14.989 * scale;
+		const insideOriginal = position.x > -211.882 && position.x < 211.882 &&
+					position.z > -169.098 && position.z < 153.232 &&
+					position.y > 0.107;
+		const insideAdded = position.x > -430 && position.x < 630 &&
+					position.z > -370 && position.z < 310 &&
+					position.y > 0.107;
+		let belowSeaLevel = position.y < 14.989;
 
-		return !inside && belowSeaLevel;
+		return !(insideOriginal || insideAdded) && belowSeaLevel;
 	}
 
 	public outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void
 	{
-		let newPos = position || new CANNON.Vec3(0, 16 * MAP_EXPANSION_FACTOR, 0);
+		let newPos = position || new CANNON.Vec3(0, 16, 0);
 		let newQuat = new CANNON.Quaternion(0, 0, 0, 1);
 
 		body.position.copy(newPos);
@@ -560,13 +561,12 @@ export class World
 
 	public loadScene(loadingManager: LoadingManager, gltf: any): void
 	{
-		// Uniformly expand rendering, physics, scenario spawns, checkpoints and
-		// navigation. MAP_EXPANSION_FACTOR > 3 keeps every original area while
-		// leaving room for additional roaming; vehicles / characters stay full size.
-		if (gltf.scene.userData.mapExpansionFactor === undefined)
+		// Add disjoint content in empty space. Original scene transforms, geometry,
+		// physics, scenarios, checkpoints, spawns, scale and navigation are untouched.
+		if (gltf.scene.userData.expandedContentAdded !== true)
 		{
-			gltf.scene.scale.multiplyScalar(MAP_EXPANSION_FACTOR);
-			gltf.scene.userData.mapExpansionFactor = MAP_EXPANSION_FACTOR;
+			addExpandedContent(gltf.scene);
+			gltf.scene.userData.expandedContentAdded = true;
 		}
 		gltf.scene.updateMatrixWorld(true);
 
