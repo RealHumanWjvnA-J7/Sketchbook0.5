@@ -10,6 +10,10 @@
  *   controller.listen(); controller.onChange(fn);
  *   gui.open();
  */
+export interface GUIOption {
+    label: string;
+    value: any;
+}
 export declare type GUIChangeHandler = (value: any) => void;
 export declare class GUIController {
     object: any;
@@ -22,9 +26,10 @@ export declare class GUIController {
     rowElement: HTMLElement;
     widget: HTMLElement;
     labelElement: HTMLLabelElement;
-    kind: 'boolean' | 'number' | 'numberRange' | 'string' | 'function' | 'unknown';
+    options: GUIOption[];
+    kind: 'boolean' | 'number' | 'numberRange' | 'string' | 'options' | 'function' | 'unknown';
     private changeHandlers;
-    constructor(folder: GUIFolder, object: any, property: string, min?: number, max?: number);
+    constructor(folder: GUIFolder, object: any, property: string, min?: number, max?: number, options?: GUIOption[]);
     onChange(handler: GUIChangeHandler): GUIController;
     step(value: number): GUIController;
     listen(): GUIController;
@@ -42,6 +47,7 @@ export declare class GUIFolder {
     headerElement: HTMLButtonElement;
     constructor(root: SketchbookGUI, name: string, parentElement: HTMLElement);
     add(object: any, property: string, min?: number, max?: number): GUIController;
+    addOptions(object: any, property: string, options: GUIOption[]): GUIController;
     addFolder(name: string): GUIFolder;
     open(): GUIFolder;
     close(): GUIFolder;
@@ -60,6 +66,8 @@ export declare class SketchbookGUI {
     constructor();
     addFolder(name: string): GUIFolder;
     add(object: any, property: string, min?: number, max?: number): GUIController;
+    addOptions(object: any, property: string, options: GUIOption[]): GUIController;
+    private getRootFolder;
     handleChange(controller: GUIController): void;
     save(): void;
     open(): SketchbookGUI;

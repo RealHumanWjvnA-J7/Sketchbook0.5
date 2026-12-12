@@ -26,6 +26,7 @@ export class FrameCounter
 	private graphCanvas: HTMLCanvasElement;
 	private graphContext: CanvasRenderingContext2D;
 	private history: number[] = [];
+	private lastDomUpdate: number = 0;
 
 	private historyMaxLength: number = 90;
 
@@ -137,6 +138,12 @@ export class FrameCounter
 
 	private render(): void
 	{
+		// DOM text + canvas graph are unnecessary every frame, especially while hidden.
+		const now = (performance || Date).now();
+		if (now - this.lastDomUpdate < 200) return;
+		this.lastDomUpdate = now;
+		if (this.element.style.display === 'none') return;
+
 		this.fpsEl.textContent = this.fpsValue.toFixed(0);
 		this.msEl.textContent = this.msValue.toFixed(1) + ' ms';
 		if (this.memEl !== null) this.memEl.textContent = this.memValue.toFixed(0) + ' MB';

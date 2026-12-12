@@ -140,6 +140,21 @@ body.menu-open .car-spawner-hint {
 	border-color: #fff;
 }
 
+.menu-setting .menu-select {
+	width: 210px;
+	background: #000;
+	border: 1px solid #555;
+	color: #fff;
+	font-family: inherit;
+	font-size: 12px;
+	padding: 6px;
+	outline: none;
+}
+
+.menu-setting .menu-select:focus {
+	border-color: #fff;
+}
+
 .menu-setting input[type='range'] {
 	flex: 1;
 	max-width: 220px;

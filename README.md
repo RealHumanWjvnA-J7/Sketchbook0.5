@@ -128,19 +128,27 @@ No scroll-to-change-time. Time Scale is in Settings.
 
 ## Shadows
 
-The shadow optimization/stabilization experiments were reverted. Shadow rendering is back to normal per-frame rendering.
+Shadow rendering is normal per-frame rendering. Map size goes up to **8192** with an **12288 "extreme"** option; the app clamps to the GPU's maximum texture size if the hardware cannot support it.
 
 Still available under **Settings → Shadows**:
 
 - master toggle
-- map size
+- map size (512 → 12288)
 - bias
 - normal bias
 - radius
 - distance
 - light intensity
 
-`Shadow_Distance` still refreshes CSM uniforms/frustums correctly.
+`Light Leak Fix` is **OFF / MEDIUM / HIGH**. It reduces bias-driven light bleeding by tightening CSM margin and filtering, with stronger correction at HIGH. It is applied on top of the manual bias sliders.
+
+`Shadow_Distance` still refreshes CSM uniforms/frustums correctly. CSM frustum updates are skipped while shadows are disabled.
+
+## Low-end performance
+
+**Settings → Display → Low Power Mode** applies a one-click low-cost profile: FXAA/Bloom off, object + shadow LOD on, shorter render distances, render scale 0.75, 10 physics solver iterations, and 2 physics substeps. Turning it off restores the previous values.
+
+`Render Scale` (0.5–1.0) lowers the internal rendering resolution independently. At 0.75 the framebuffer uses 56% as many pixels. Distance LOD, shadow LOD, and the hidden FPS counter's DOM/canvas work are throttled to reduce CPU cost on weak machines.
 
 ## Races
 

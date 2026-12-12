@@ -123,6 +123,9 @@ export class Sky extends THREE.Object3D implements IUpdatable
 		this.position.copy(this.world.camera.position);
 		this.refreshSunPosition();
 
+		// CSM frustum work is wasted when shadows are disabled.
+		if (this.world.params !== undefined && this.world.params.Shadows === false) return;
+
 		// Keep CSM synchronized with this frame's camera transform.
 		this.world.camera.updateMatrix();
 		this.world.camera.updateMatrixWorld(true);

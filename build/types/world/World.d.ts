@@ -64,6 +64,7 @@ export declare class World {
     private dayNightPhase;
     private frameChannel;
     private shadowLastUpdate;
+    private lowPowerSnapshot;
     constructor(worldScenePath?: any);
     update(timeStep: number, unscaledTimeStep: number): void;
     updatePhysics(timeStep: number): void;
@@ -102,10 +103,19 @@ export declare class World {
     applyRestoredSettings(): void;
     setShadowsEnabled(enabled: boolean): void;
     setShadowMapSize(size: number): void;
+    private getLightLeakLevel;
+    private effectiveShadowBias;
+    private effectiveShadowNormalBias;
+    private effectiveShadowRadius;
+    setLightLeakFix(value: any): void;
+    private applyLightLeakFix;
     setShadowBias(value: number): void;
     setShadowNormalBias(value: number): void;
     setShadowRadius(value: number): void;
     setShadowDistance(value: number): void;
     setShadowLightIntensity(value: number): void;
+    getRenderPixelRatio(): number;
+    setRenderScale(value: number): void;
+    setLowPowerMode(enabled: boolean): void;
     applyShadowSettings(): void;
 }

@@ -27,6 +27,7 @@ export declare class FrameCounter {
     private graphCanvas;
     private graphContext;
     private history;
+    private lastDomUpdate;
     private historyMaxLength;
     constructor();
     begin(): void;

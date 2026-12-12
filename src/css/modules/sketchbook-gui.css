@@ -238,9 +238,21 @@
 
 .sb-gui-number-standalone { width: 90px; }
 .sb-gui-text { width: 110px; }
+.sb-gui-select {
+	width: 110px;
+	flex-shrink: 0;
+	background: #080808;
+	border: 1px solid #444;
+	color: #fff;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 12px;
+	padding: 4px 6px;
+	outline: none;
+}
 
 .sb-gui-number:focus,
-.sb-gui-text:focus { border-color: #fff; }
+.sb-gui-text:focus,
+.sb-gui-select:focus { border-color: #fff; }
 
 .sb-gui-number::-webkit-outer-spin-button,
 .sb-gui-number::-webkit-inner-spin-button {

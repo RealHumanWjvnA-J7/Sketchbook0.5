@@ -84,6 +84,7 @@ export class World
 	private dayNightPhase: number = 0;
 	private frameChannel: MessageChannel = null;
 	private shadowLastUpdate: number = 0;
+	private lowPowerSnapshot: any = null;
 
 	constructor(worldScenePath?: any)
 	{
@@ -134,11 +135,13 @@ export class World
 		// Auto window resize
 		function onWindowResize(): void
 		{
+			const renderPixelRatio = scope.getRenderPixelRatio();
 			scope.camera.aspect = window.innerWidth / window.innerHeight;
 			scope.camera.updateProjectionMatrix();
+			scope.renderer.setPixelRatio(renderPixelRatio);
 			scope.renderer.setSize(window.innerWidth, window.innerHeight);
-			fxaaPass.uniforms['resolution'].value.set(1 / (window.innerWidth * pixelRatio), 1 / (window.innerHeight * pixelRatio));
-			scope.composer.setSize(window.innerWidth * pixelRatio, window.innerHeight * pixelRatio);
+			fxaaPass.uniforms['resolution'].value.set(1 / (window.innerWidth * renderPixelRatio), 1 / (window.innerHeight * renderPixelRatio));
+			scope.composer.setSize(window.innerWidth * renderPixelRatio, window.innerHeight * renderPixelRatio);
 		}
 		window.addEventListener('resize', onWindowResize, false);
 
@@ -667,9 +670,14 @@ export class World
 			Shadow_Radius: 1,
 			Shadow_Distance: 250,
 			Shadow_Light_Intensity: 2.5,
+			Light_Leak_Fix: 0,
+			Shadow_LOD: false,
+			Shadow_LOD_Distance: 120,
 			Object_LOD: false,
 			Player_Vehicle_Collisions: true,
 			Object_Render_Distance: 300,
+			Render_Scale: 1,
+			Low_Power_Mode: false,
 			FXAA: true,
 			VSync: true,
 			Bloom: false,
@@ -735,6 +743,8 @@ export class World
 		worldFolder.add(this.params, 'Day_Night_Cycle');
 		worldFolder.add(this.params, 'Day_Night_Speed', 0, 4);
 		worldFolder.add(this.params, 'Object_LOD');
+		worldFolder.add(this.params, 'Shadow_LOD');
+		worldFolder.add(this.params, 'Shadow_LOD_Distance', 20, 500);
 		worldFolder.add(this.params, 'Player_Vehicle_Collisions')
 			.onChange((value) => { scope.applyPlayerVehicleCollisions(value); });
 		worldFolder.add(this.params, 'Object_Render_Distance', 50, 1000);
@@ -743,6 +753,13 @@ export class World
 		const settingsFolder = gui.addFolder('Settings');
 
 		const displayFolder = settingsFolder.addFolder('Display');
+		displayFolder.addOptions(this.params, 'Light_Leak_Fix', [
+			{ label: 'OFF', value: 0 },
+			{ label: 'MEDIUM', value: 1 },
+			{ label: 'HIGH', value: 2 }
+		]).onChange((value) => { scope.setLightLeakFix(value); });
+		displayFolder.add(this.params, 'Render_Scale', 0.5, 1).step(0.05).onChange((value) => { scope.setRenderScale(value); });
+		displayFolder.add(this.params, 'Low_Power_Mode').onChange((value) => { scope.setLowPowerMode(value); scope.gui?.save(); });
 		displayFolder.add(this.params, 'UI_Transparency', 0, 75);
 		displayFolder.add(this.params, 'FXAA');
 		displayFolder.add(this.params, 'VSync');
@@ -751,7 +768,7 @@ export class World
 		displayFolder.add(this.params, 'Shadows').onChange((enabled) => { scope.setShadowsEnabled(enabled); });
 		displayFolder.add(this.params, 'Day_Night_Cycle');
 		const shadowFolder = displayFolder.addFolder('Shadows');
-		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 4096).onChange((value) => { scope.setShadowMapSize(value); });
+		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 12288).step(512).onChange((value) => { scope.setShadowMapSize(value); });
 		shadowFolder.add(this.params, 'Shadow_Bias', -0.001, 0.001).step(0.00001).onChange((value) => { scope.setShadowBias(value); });
 		shadowFolder.add(this.params, 'Shadow_Normal_Bias', 0, 0.1).step(0.001).onChange((value) => { scope.setShadowNormalBias(value); });
 		shadowFolder.add(this.params, 'Shadow_Radius', 0, 8).onChange((value) => { scope.setShadowRadius(value); });
@@ -809,6 +826,10 @@ export class World
 		// Time
 		this.setTimeScale(this.params.Time_Scale);
 
+		// Render resolution + low-power state
+		this.setRenderScale(this.params.Render_Scale);
+		this.setLowPowerMode(this.params.Low_Power_Mode === true);
+
 		// Diagnostics
 		UIManager.setFPSVisible(this.params.Debug_FPS === true);
 		if (this.params.Debug_Physics === true)
@@ -834,8 +855,15 @@ export class World
 
 	public setShadowMapSize(size: number): void
 	{
-		const clamped = THREE.MathUtils.clamp(Math.round(size || 2048), 256, 8192);
+		const requested = Math.round(Number(size) || 2048);
+		const maxSupported = Math.min(12288, this.renderer?.capabilities?.maxTextureSize || 12288);
+		const clamped = THREE.MathUtils.clamp(requested, 256, maxSupported);
 		this.params.Shadow_Map_Size = clamped;
+
+		if (clamped < requested && typeof window !== 'undefined' && window.console !== undefined)
+		{
+			window.console.warn('Shadow map size ' + requested + ' exceeds this GPU limit; using ' + clamped + '.');
+		}
 
 		if (this.sky === undefined || this.sky.csm === undefined) return;
 
@@ -854,26 +882,79 @@ export class World
 		if (this.renderer !== undefined && this.renderer.shadowMap !== undefined) (this.renderer.shadowMap as any).needsUpdate = true;
 	}
 
+	private getLightLeakLevel(): number
+	{
+		return THREE.MathUtils.clamp(Math.round(Number(this.params?.Light_Leak_Fix) || 0), 0, 2);
+	}
+
+	private effectiveShadowBias(): number
+	{
+		const base = Number(this.params?.Shadow_Bias) || 0;
+		const level = this.getLightLeakLevel();
+		if (level === 0) return base;
+		if (level === 1) return Math.min(base, 0.00001) - 0.00002;
+		return Math.min(base, 0.000005) - 0.00005;
+	}
+
+	private effectiveShadowNormalBias(): number
+	{
+		const base = Math.max(0, Number(this.params?.Shadow_Normal_Bias) || 0);
+		const level = this.getLightLeakLevel();
+		if (level === 0) return base;
+		if (level === 1) return Math.min(base, 0.01) + 0.008;
+		return Math.min(base, 0.006) + 0.018;
+	}
+
+	private effectiveShadowRadius(): number
+	{
+		const base = Math.max(0, Number(this.params?.Shadow_Radius) || 0);
+		const level = this.getLightLeakLevel();
+		if (level === 0) return base;
+		if (level === 1) return Math.min(base, 2);
+		return Math.min(base, 1);
+	}
+
+	public setLightLeakFix(value: any): void
+	{
+		this.params.Light_Leak_Fix = THREE.MathUtils.clamp(Math.round(Number(value) || 0), 0, 2);
+		this.applyLightLeakFix();
+	}
+
+	private applyLightLeakFix(): void
+	{
+		if (this.sky === undefined || this.sky.csm === undefined) return;
+
+		const csm = this.sky.csm;
+		const level = this.getLightLeakLevel();
+		csm.lightMargin = level === 2 ? 100 : level === 1 ? 150 : 200;
+
+		const bias = this.effectiveShadowBias();
+		const normalBias = this.effectiveShadowNormalBias();
+		const radius = this.effectiveShadowRadius();
+		csm.shadowBias = bias;
+		csm.lights.forEach((light) => {
+			light.shadow.bias = bias;
+			light.shadow.normalBias = normalBias;
+			light.shadow.radius = radius;
+		});
+	}
+
 	public setShadowBias(value: number): void
 	{
 		this.params.Shadow_Bias = value;
-		if (this.sky === undefined || this.sky.csm === undefined) return;
-		this.sky.csm.shadowBias = value;
-		this.sky.csm.lights.forEach((light) => { light.shadow.bias = value; });
+		this.applyLightLeakFix();
 	}
 
 	public setShadowNormalBias(value: number): void
 	{
 		this.params.Shadow_Normal_Bias = value;
-		if (this.sky === undefined || this.sky.csm === undefined) return;
-		this.sky.csm.lights.forEach((light) => { light.shadow.normalBias = value; });
+		this.applyLightLeakFix();
 	}
 
 	public setShadowRadius(value: number): void
 	{
 		this.params.Shadow_Radius = value;
-		if (this.sky === undefined || this.sky.csm === undefined) return;
-		this.sky.csm.lights.forEach((light) => { light.shadow.radius = value; });
+		this.applyLightLeakFix();
 	}
 
 	public setShadowDistance(value: number): void
@@ -908,6 +989,81 @@ export class World
 		this.sky.csm.lights.forEach((light) => { light.intensity = value; });
 	}
 
+	public getRenderPixelRatio(): number
+	{
+		const dpr = Number(window.devicePixelRatio) || 1;
+		const scale = THREE.MathUtils.clamp(Number(this.params?.Render_Scale) || 1, 0.5, 1);
+		return Math.max(0.25, dpr * scale);
+	}
+
+	public setRenderScale(value: number): void
+	{
+		if (this.params === undefined) return;
+
+		const scale = THREE.MathUtils.clamp(Number(value) || 1, 0.5, 1);
+		this.params.Render_Scale = scale;
+
+		const renderPixelRatio = this.getRenderPixelRatio();
+		const width = window.innerWidth;
+		const height = window.innerHeight;
+		this.renderer.setPixelRatio(renderPixelRatio);
+		this.renderer.setSize(width, height);
+		if (this.composer !== undefined) this.composer.setSize(width * renderPixelRatio, height * renderPixelRatio);
+		if (this.fxaaPass !== undefined) this.fxaaPass.material['uniforms'].resolution.value.set(
+			1 / (width * renderPixelRatio),
+			1 / (height * renderPixelRatio)
+		);
+	}
+
+	public setLowPowerMode(enabled: boolean): void
+	{
+		if (this.params === undefined) return;
+
+		this.params.Low_Power_Mode = enabled;
+
+		if (enabled)
+		{
+			if (this.lowPowerSnapshot === null)
+			{
+				this.lowPowerSnapshot = {
+					FXAA: this.params.FXAA,
+					Bloom: this.params.Bloom,
+					Object_LOD: this.params.Object_LOD,
+					Shadow_LOD: this.params.Shadow_LOD,
+					Object_Render_Distance: this.params.Object_Render_Distance,
+					Shadow_LOD_Distance: this.params.Shadow_LOD_Distance,
+					Render_Scale: this.params.Render_Scale,
+					solverIterations: this.physicsWorld.solver.iterations,
+					physicsMaxPrediction: this.physicsMaxPrediction,
+				};
+			}
+
+			this.params.FXAA = false;
+			this.params.Bloom = false;
+			this.params.Object_LOD = true;
+			this.params.Shadow_LOD = true;
+			this.params.Object_Render_Distance = 150;
+			this.params.Shadow_LOD_Distance = 80;
+			this.setRenderScale(Math.min(Number(this.lowPowerSnapshot.Render_Scale) || 1, 0.75));
+			this.physicsWorld.solver.iterations = 10;
+			this.physicsMaxPrediction = 120;
+		}
+		else if (this.lowPowerSnapshot !== null)
+		{
+			const snapshot = this.lowPowerSnapshot;
+			this.params.FXAA = snapshot.FXAA;
+			this.params.Bloom = snapshot.Bloom;
+			this.params.Object_LOD = snapshot.Object_LOD;
+			this.params.Shadow_LOD = snapshot.Shadow_LOD;
+			this.params.Object_Render_Distance = snapshot.Object_Render_Distance;
+			this.params.Shadow_LOD_Distance = snapshot.Shadow_LOD_Distance;
+			this.setRenderScale(snapshot.Render_Scale);
+			this.physicsWorld.solver.iterations = snapshot.solverIterations;
+			this.physicsMaxPrediction = snapshot.physicsMaxPrediction;
+			this.lowPowerSnapshot = null;
+		}
+	}
+
 	public applyShadowSettings(): void
 	{
 		this.setShadowsEnabled(this.params.Shadows);
@@ -917,5 +1073,6 @@ export class World
 		this.setShadowRadius(this.params.Shadow_Radius);
 		this.setShadowDistance(this.params.Shadow_Distance);
 		this.setShadowLightIntensity(this.params.Shadow_Light_Intensity);
+		this.setLightLeakFix(this.params.Light_Leak_Fix);
 	}
 }

@@ -11,6 +11,12 @@
  *   gui.open();
  */
 
+export interface GUIOption
+{
+	label: string;
+	value: any;
+}
+
 export type GUIChangeHandler = (value: any) => void;
 
 export class GUIController
@@ -25,12 +31,14 @@ export class GUIController
 	public rowElement: HTMLElement;
 	public widget: HTMLElement;
 	public labelElement: HTMLLabelElement;
-	public kind: 'boolean' | 'number' | 'numberRange' | 'string' | 'function' | 'unknown';
+	public options: GUIOption[] = [];
+	public kind: 'boolean' | 'number' | 'numberRange' | 'string' | 'options' | 'function' | 'unknown';
 
 	private changeHandlers: GUIChangeHandler[] = [];
 
-	constructor(folder: GUIFolder, object: any, property: string, min?: number, max?: number)
+	constructor(folder: GUIFolder, object: any, property: string, min?: number, max?: number, options?: GUIOption[])
 	{
+		this.options = options || [];
 		this.folder = folder;
 		this.object = object;
 		this.property = property;
@@ -48,7 +56,30 @@ export class GUIController
 		const value = object[property];
 		const type = typeof value;
 
-		if (type === 'function')
+		if (this.options.length > 0)
+		{
+			this.kind = 'options';
+			const select = document.createElement('select');
+			select.className = 'sb-gui-select';
+			for (const option of this.options)
+			{
+				const item = document.createElement('option');
+				item.value = String(option.value);
+				item.textContent = option.label;
+				select.appendChild(item);
+			}
+			select.value = String(value);
+			select.addEventListener('change', () => {
+				const raw = select.value;
+				const match = this.options.find((o) => String(o.value) === raw);
+				const v = match !== undefined ? match.value : value;
+				this.object[this.property] = v;
+				this.emitChange(v);
+			});
+			this.rowElement.appendChild(select);
+			this.widget = select;
+		}
+		else if (type === 'function')
 		{
 			this.kind = 'function';
 			this.rowElement.classList.add('sb-gui-row-button');
@@ -227,6 +258,12 @@ export class GUIController
 				if (input.value !== formatted) input.value = formatted;
 			}
 		}
+		else if (this.kind === 'options')
+		{
+			const select = this.widget as HTMLSelectElement;
+			const formatted = String(value);
+			if (select !== active && select.value !== formatted) select.value = formatted;
+		}
 		else if (this.kind === 'string')
 		{
 			const input = this.widget as HTMLInputElement;
@@ -283,6 +320,15 @@ export class GUIFolder
 	{
 		restoreSavedValue(this.root, object, property, min, max);
 		const controller = new GUIController(this, object, property, min, max);
+		this.controllers.push(controller);
+		this.bodyElement.appendChild(controller.rowElement);
+		return controller;
+	}
+
+	public addOptions(object: any, property: string, options: GUIOption[]): GUIController
+	{
+		restoreSavedValue(this.root, object, property);
+		const controller = new GUIController(this, object, property, undefined, undefined, options);
 		this.controllers.push(controller);
 		this.bodyElement.appendChild(controller.rowElement);
 		return controller;
@@ -363,7 +409,16 @@ export class SketchbookGUI
 
 	public add(object: any, property: string, min?: number, max?: number): GUIController
 	{
-		// Support adding to root
+		return this.getRootFolder().add(object, property, min, max);
+	}
+
+	public addOptions(object: any, property: string, options: GUIOption[]): GUIController
+	{
+		return this.getRootFolder().addOptions(object, property, options);
+	}
+
+	private getRootFolder(): GUIFolder
+	{
 		let rootFolder = this.folders.find((f) => f.name === '') ;
 		if (rootFolder === undefined)
 		{
@@ -371,7 +426,7 @@ export class SketchbookGUI
 			rootFolder.open();
 			this.folders.push(rootFolder);
 		}
-		return rootFolder.add(object, property, min, max);
+		return rootFolder;
 	}
 
 	public handleChange(controller: GUIController): void

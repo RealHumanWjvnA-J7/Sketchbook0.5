@@ -4,6 +4,12 @@ import { ChatChannel } from '../net/types';
 
 type Screen = 'main' | 'play' | 'settings' | 'account' | 'admin' | 'lobbies';
 
+interface SettingOption
+{
+	label: string;
+	value: any;
+}
+
 interface SettingRow
 {
 	key: string;
@@ -12,6 +18,7 @@ interface SettingRow
 	min?: number;
 	max?: number;
 	step?: number;
+	options?: SettingOption[];
 	handler?: (value: any) => void;
 }
 
@@ -161,7 +168,8 @@ export class MenuManager
 			}
 
 			const value = this.world.params[setting.key];
-			if (typeof value === 'boolean') this.addCheckbox(setting.label, value, (v) => this.changeSetting(setting, v));
+			if (setting.options !== undefined) this.addSelect(setting.label, value, setting.options, (v) => this.changeSetting(setting, v));
+			else if (typeof value === 'boolean') this.addCheckbox(setting.label, value, (v) => this.changeSetting(setting, v));
 			else if (typeof value === 'number') this.addSlider(setting.label, value, setting.min || 0, setting.max || 1, setting.step || 0.01, (v) => this.changeSetting(setting, v));
 		}
 
@@ -267,12 +275,19 @@ export class MenuManager
 		this.settings = [
 			// Display
 			{ key: 'UI_Transparency', label: 'UI Transparency', section: 'Display', min: 0, max: 75, step: 1, handler: () => this.applyTransparency() },
+			{
+				key: 'Light_Leak_Fix', label: 'Light Leak Fix', section: 'Display',
+				options: [{ label: 'OFF', value: 0 }, { label: 'MEDIUM', value: 1 }, { label: 'HIGH', value: 2 }],
+				handler: (v) => this.world.setLightLeakFix(v)
+			},
+			{ key: 'Render_Scale', label: 'Render Scale', section: 'Display', min: 0.5, max: 1, step: 0.05, handler: (v) => this.world.setRenderScale(v) },
+			{ key: 'Low_Power_Mode', label: 'Low Power Mode', section: 'Display', handler: (v) => { this.world.setLowPowerMode(v); this.showSettings(); } },
 			{ key: 'FXAA', label: 'FXAA', section: 'Display' },
 			{ key: 'VSync', label: 'V-Sync', section: 'Display' },
 			{ key: 'Bloom', label: 'Bloom', section: 'Display' },
 			{ key: 'Bloom_Strength', label: 'Bloom Strength', section: 'Display', min: 0, max: 0.45, step: 0.01 },
 			{ key: 'Shadows', label: 'Shadows', section: 'Display', handler: (v) => this.world.setShadowsEnabled(v) },
-			{ key: 'Shadow_Map_Size', label: 'Shadow Map Size', section: 'Display', min: 512, max: 4096, step: 512, handler: (v) => this.world.setShadowMapSize(v) },
+			{ key: 'Shadow_Map_Size', label: 'Shadow Map Size', section: 'Display', min: 512, max: 12288, step: 512, handler: (v) => this.world.setShadowMapSize(v) },
 			{ key: 'Shadow_Bias', label: 'Shadow Bias', section: 'Display', min: -0.001, max: 0.001, step: 0.00001, handler: (v) => this.world.setShadowBias(v) },
 			{ key: 'Shadow_Normal_Bias', label: 'Shadow Normal Bias', section: 'Display', min: 0, max: 0.1, step: 0.001, handler: (v) => this.world.setShadowNormalBias(v) },
 			{ key: 'Shadow_Radius', label: 'Shadow Radius', section: 'Display', min: 0, max: 8, step: 0.1, handler: (v) => this.world.setShadowRadius(v) },
@@ -288,6 +303,8 @@ export class MenuManager
 			{ key: 'Time_Scale', label: 'Time Scale', section: 'World', min: 0, max: 1, step: 0.01, handler: (v) => this.world.setTimeScale(v) },
 			{ key: 'Object_LOD', label: 'Object LOD', section: 'World' },
 			{ key: 'Object_Render_Distance', label: 'Object Render Distance', section: 'World', min: 50, max: 1000, step: 10 },
+			{ key: 'Shadow_LOD', label: 'Shadow LOD', section: 'World' },
+			{ key: 'Shadow_LOD_Distance', label: 'Shadow LOD Distance', section: 'World', min: 20, max: 500, step: 10 },
 			{ key: 'Player_Vehicle_Collisions', label: 'Player / Vehicle Collisions', section: 'World', handler: (v) => this.world.applyPlayerVehicleCollisions(v) },
 
 			// Chat
@@ -526,6 +543,32 @@ export class MenuManager
 		button.onclick = onClick;
 		this.content.appendChild(button);
 		return button;
+	}
+
+	private addSelect(label: string, value: any, options: SettingOption[], onChange: (v: any) => void): void
+	{
+		const row = document.createElement('label');
+		row.className = 'menu-setting';
+		const span = document.createElement('span');
+		span.textContent = label;
+		const select = document.createElement('select');
+		select.className = 'menu-select';
+		for (const option of options)
+		{
+			const item = document.createElement('option');
+			item.value = String(option.value);
+			item.textContent = option.label;
+			select.appendChild(item);
+		}
+		select.value = String(value);
+		select.onchange = () => {
+			const raw = select.value;
+			const match = options.find((o) => String(o.value) === raw);
+			onChange(match !== undefined ? match.value : value);
+		};
+		row.appendChild(span);
+		row.appendChild(select);
+		this.content.appendChild(row);
 	}
 
 	private addCheckbox(label: string, value: boolean, onChange: (v: boolean) => void): void

@@ -43,6 +43,7 @@ export declare class MenuManager {
     private addSection;
     private addNote;
     private addButton;
+    private addSelect;
     private addCheckbox;
     private addSlider;
     private addInput;
