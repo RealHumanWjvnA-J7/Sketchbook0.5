@@ -64,7 +64,9 @@ export const MULTIPLAYER_SCENARIOS: string[] = [
 	'stunt_2',	// Loop Ramp
 	'stunt_1',	// Mega Ramp
 	'default',	// Free Roam (Default)
-	'default001'	// Free Roam (Aviation)
+	'default001',	// Free Roam (Aviation)
+	'harbor_free',	// Harbor Island
+	'wild_free'	// Wildwood
 ];
 
 const GUEST_STORAGE_KEY = 'sketchbook.guest';
@@ -128,6 +130,7 @@ export class NetworkManager
 	private vehicleRef: firebase.database.Reference = null;
 	private vehicleRequestsRef: firebase.database.Reference = null;
 	private vehicleTransfersRef: firebase.database.Reference = null;
+	private vehicleSeatsRef: firebase.database.Reference = null;
 	private vehiclesRef: firebase.database.Reference = null;
 	private moderationListener: firebase.database.Reference = null;
 	private lobbyCounts: { [lobby: string]: number } = {};
@@ -138,6 +141,9 @@ export class NetworkManager
 	private remoteVehicleBodies: { [key: string]: CANNON.Body } = {};
 	private remoteVehicleMeta: { [key: string]: { ownerUid: string; vehicleKey: string; type: number } } = {};
 	private remoteSeatClaims: { [vehicleKey: string]: { [seatName: string]: string } } = {};
+	// Server-arbitrated seat registry mirror: ownerUid -> vehicleKey -> seatName -> holder uid.
+	private seatRegistry: { [ownerUid: string]: { [vehicleKey: string]: { [seatName: string]: string } } } = {};
+	private pendingSeatClaims: { [key: string]: boolean } = {};
 	private playerSyncTimer: number = null;
 	private publishedVehicleKeys: string[] = [];
 	private publishedSpawnCount: number = -1;
@@ -329,6 +335,15 @@ export class NetworkManager
 		this.vehiclesRef = this.db.ref('lobbies/' + lobby + '/vehicles');
 		this.listenRemoteVehicles();
 
+		// Server-arbitrated seat registry (transactions in tryClaimSeat).
+		this.seatRegistry = {};
+		this.pendingSeatClaims = {};
+		this.vehicleSeatsRef = this.db.ref('lobbies/' + lobby + '/vehicleSeats');
+		this.vehicleSeatsRef.on('value', (snap) => {
+			const value = snap.val();
+			this.seatRegistry = value !== null && typeof value === 'object' ? value : {};
+		});
+
 		this.vehicleRequestsRef = this.db.ref('vehicleRequests/' + this.uid);
 		this.vehicleRequestsRef.on('child_added', (snap) => {
 			const request = snap.val();
@@ -380,6 +395,9 @@ export class NetworkManager
 		this.publishedSpawnCount = -1;
 		this.publishedVehicleKeys = [];
 		this.remoteSeatClaims = {};
+		this.seatRegistry = {};
+		this.pendingSeatClaims = {};
+		if (this.vehicleSeatsRef !== null) { this.vehicleSeatsRef.off(); this.vehicleSeatsRef = null; }
 		if (this.playersRef !== null) { this.playersRef.off(); this.playersRef = null; }
 		if (this.vehiclesRef !== null) { this.vehiclesRef.off(); this.vehiclesRef = null; }
 		if (this.vehicleRequestsRef !== null) { this.vehicleRequestsRef.off(); this.vehicleRequestsRef = null; }
@@ -430,20 +448,25 @@ export class NetworkManager
 			this.remotePlayers[uid].update(timeStep);
 		}
 
-		const safeTimeStep = isFinite(timeStep) ? Math.max(0, Math.min(timeStep, .1)) : 0;
-		if (safeTimeStep > 0)
+		// Rendered remote vehicles track their physics bodies with short dead
+		// reckoning instead of exponential trailing (which made shared cars and
+		// their seated players visibly lag behind the driver).
+		const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+		for (const key in this.remoteVehicles)
 		{
-			const t = 1 - Math.exp(-safeTimeStep * 24);
-			for (const key in this.remoteVehicles)
-			{
-				if (!this.remoteVehicles.hasOwnProperty(key)) continue;
-				const object = this.remoteVehicles[key];
-				const targetPosition = object.userData.remoteTargetPosition as THREE.Vector3;
-				const targetQuaternion = object.userData.remoteTargetQuaternion as THREE.Quaternion;
-				if (targetPosition !== undefined) object.position.lerp(targetPosition, t);
-				if (targetQuaternion !== undefined) object.quaternion.slerp(targetQuaternion, t).normalize();
-			}
+			if (!this.remoteVehicles.hasOwnProperty(key)) continue;
+			const object = this.remoteVehicles[key];
+			const targetPosition = object.userData.remoteTargetPosition as THREE.Vector3;
+			const targetQuaternion = object.userData.remoteTargetQuaternion as THREE.Quaternion;
+			if (targetPosition === undefined) continue;
+			const velocity = object.userData.remoteVelocity as THREE.Vector3;
+			const lastAt = Number(object.userData.remoteLastPacketAt) || now;
+			const age = Math.max(0, Math.min(.12, (now - lastAt) / 1000));
+			object.position.copy(targetPosition);
+			if (velocity !== undefined) object.position.addScaledVector(velocity, age);
+			if (targetQuaternion !== undefined) object.quaternion.copy(targetQuaternion).normalize();
 		}
+		void timeStep;
 	}
 
 	public getLobbyCounts(): { [lobby: string]: number }
@@ -644,6 +667,11 @@ export class NetworkManager
 			{
 				if (remoteClaims.hasOwnProperty(name)) occupants[name] = remoteClaims[name];
 			}
+			const registryClaims = this.seatRegistry[this.uid]?.[key] || {};
+			for (const name in registryClaims)
+			{
+				if (registryClaims.hasOwnProperty(name)) occupants[name] = registryClaims[name];
+			}
 
 			this.trackSend(this.vehicleRef.child(key).update({
 				uid: this.uid,
@@ -796,8 +824,20 @@ export class NetworkManager
 
 		if (object.userData.remoteTargetPosition === undefined) object.userData.remoteTargetPosition = new THREE.Vector3();
 		if (object.userData.remoteTargetQuaternion === undefined) object.userData.remoteTargetQuaternion = new THREE.Quaternion();
+		if (object.userData.remoteVelocity === undefined) object.userData.remoteVelocity = new THREE.Vector3();
 		const targetPosition = object.userData.remoteTargetPosition as THREE.Vector3;
 		const targetQuaternion = object.userData.remoteTargetQuaternion as THREE.Quaternion;
+		const packetNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+		const lastPacketAt = Number(object.userData.remoteLastPacketAt) || 0;
+		const packetDt = (packetNow - lastPacketAt) / 1000;
+		if (!isNewVehicle && packetDt > .001 && packetDt < .25)
+		{
+			const velocity = object.userData.remoteVelocity as THREE.Vector3;
+			velocity.set((px - targetPosition.x) / packetDt, (py - targetPosition.y) / packetDt, (pz - targetPosition.z) / packetDt);
+			if (velocity.length() > 45) velocity.setLength(45);
+			if (!isFinite(velocity.x) || !isFinite(velocity.y) || !isFinite(velocity.z)) velocity.set(0, 0, 0);
+		}
+		object.userData.remoteLastPacketAt = packetNow;
 		targetPosition.set(px, py, pz);
 		if (quaternionLengthSq > 0.000001 && isFinite(quaternionLengthSq)) targetQuaternion.set(qx, qy, qz, qw).normalize();
 		else targetQuaternion.set(0, 0, 0, 1);
@@ -805,6 +845,20 @@ export class NetworkManager
 		if (isNewVehicle)
 		{
 			object.position.copy(targetPosition); object.quaternion.copy(targetQuaternion);
+
+			// Dedupe: a remote proxy at this spot supersedes an uncontrolled local
+			// scenario copy of the same logical vehicle (prevents double spawn-ins).
+			for (const localVehicle of this.world.vehicles.slice())
+			{
+				if (localVehicle.entityType !== 2) continue;
+				if (localVehicle.controllingCharacter !== undefined && localVehicle.controllingCharacter !== null) continue;
+				const dx = localVehicle.position.x - px; const dz = localVehicle.position.z - pz;
+				if (Math.abs(localVehicle.position.y - py) < 3 && Math.sqrt(dx * dx + dz * dz) < 2.5)
+				{
+					this.world.remove(localVehicle);
+					break;
+				}
+			}
 		}
 		object.userData.occupiedSeats = Array.isArray(data.occupiedSeats) ? data.occupiedSeats.slice() : [];
 		object.userData.occupants = data.occupants !== undefined && data.occupants !== null ? data.occupants : {};
@@ -946,6 +1000,33 @@ export class NetworkManager
 		return null;
 	}
 
+	private seatRegistryRef(ownerUid: string, vehicleKey: string, seatName: string): firebase.database.Reference
+	{
+		return this.db.ref('lobbies/' + this.lobby + '/vehicleSeats/' + ownerUid + '/' + vehicleKey + '/' + seatName);
+	}
+
+	/** Server-arbitrated claim: exactly one holder wins per seat, even on simultaneous requests. */
+	private tryClaimSeat(ownerUid: string, vehicleKey: string, seatName: string, uid: string): Promise<boolean>
+	{
+		if (!this.enabled || !this.lobby || !this.isSignedIn() || this.db === null || ownerUid === '' || vehicleKey === '' || seatName === '') return Promise.resolve(false);
+		const ref = this.seatRegistryRef(ownerUid, vehicleKey, seatName);
+		return ref.transaction((current) => (current === null || current === undefined || current === uid) ? uid : undefined).then((result) =>
+		{
+			if (result.committed) ref.onDisconnect().remove();
+			return result.committed;
+		}).catch(() => false);
+	}
+
+	private releaseSeatRegistry(ownerUid: string, vehicleKey: string, seatName: string, uid: string): void
+	{
+		if (!this.enabled || !this.lobby || this.db === null || ownerUid === '' || vehicleKey === '' || seatName === '') return;
+		const ref = this.seatRegistryRef(ownerUid, vehicleKey, seatName);
+		ref.transaction((current) => current === uid ? null : undefined).then((result) =>
+		{
+			if (result.committed) ref.onDisconnect().cancel();
+		}).catch(() => { /* ignore */ });
+	}
+
 	private handleVehicleRequest(request: any): void
 	{
 		if (request === null || request === undefined) return;
@@ -958,6 +1039,17 @@ export class NetworkManager
 		if (vehicle.entityType !== 2) return;	// shared car claiming
 
 		const mode = request.mode || (request.wantsToDrive === false ? 'passenger' : 'driver');
+		if (mode === 'driverReceived')
+		{
+			if (vehicle.userData.claimPending === true)
+			{
+				vehicle.userData.claimPending = false;
+				const driverSeatName = request.seatName || '';
+				if (driverSeatName !== '') this.releaseSeatRegistry(this.uid, key, driverSeatName, request.from || '');
+				this.world.remove(vehicle);
+			}
+			return;
+		}
 		if (mode === 'release')
 		{
 			this.releaseRemoteSeatClaim(key, request.from || '', request.seatName || '');
@@ -991,7 +1083,17 @@ export class NetworkManager
 			vehicle.forceCharacterOut();
 		}
 
-		this.world.remove(vehicle);
+		// Keep publishing until the claimant acks receipt (avoids vanish/reappear),
+		// with a timeout fallback if the ack never arrives.
+		const pendingVehicle = vehicle;
+		window.setTimeout(() =>
+		{
+			if (pendingVehicle.userData !== undefined && pendingVehicle.userData.claimPending === true)
+			{
+				pendingVehicle.userData.claimPending = false;
+				this.world.remove(pendingVehicle);
+			}
+		}, 15000);
 
 		this.db.ref('vehicleTransfers/' + request.from).push({
 			lobby: this.lobby,
@@ -1050,23 +1152,29 @@ export class NetworkManager
 
 		const available = this.findFreeSeat(vehicle, key, preferredType, true, request.requestedSeat || request.seatName || '');
 		if (available === null) return;
-		if (this.remoteSeatClaims[key] === undefined) this.remoteSeatClaims[key] = {};
-		this.remoteSeatClaims[key][available.name] = from;
 
-		const remoteKey = request.remoteKey || this.uid + '_' + key;
-		this.db.ref('vehicleTransfers/' + from).push({
-			lobby: this.lobby,
-			type: 'seat',
-			key: key,
-			originalKey: key,
-			remoteKey: remoteKey,
-			ownerUid: this.uid,
-			vehicleKey: key,
-			vehicleModel: vehicle.userData?.vehicleModel || 'car',
-			seatName: available.name,
-			seatType: available.seat.type,
-			originalOwner: this.uid,
-			at: Date.now(),
+		// The realtime database arbitrates: only the transaction winner is transferred in.
+		this.tryClaimSeat(this.uid, key, available.name, from).then((committed) =>
+		{
+			if (!committed) return;
+			if (this.remoteSeatClaims[key] === undefined) this.remoteSeatClaims[key] = {};
+			this.remoteSeatClaims[key][available.name] = from;
+
+			const remoteKey = request.remoteKey || this.uid + '_' + key;
+			this.db.ref('vehicleTransfers/' + from).push({
+				lobby: this.lobby,
+				type: 'seat',
+				key: key,
+				originalKey: key,
+				remoteKey: remoteKey,
+				ownerUid: this.uid,
+				vehicleKey: key,
+				vehicleModel: vehicle.userData?.vehicleModel || 'car',
+				seatName: available.name,
+				seatType: available.seat.type,
+				originalOwner: this.uid,
+				at: Date.now(),
+			});
 		});
 	}
 
@@ -1132,10 +1240,14 @@ export class NetworkManager
 				let i = 1; while (i <= 8 && object.getObjectByName('seat_' + i) !== null) { seatNames.push('seat_' + i); i++; }
 			}
 
+			const registrySeats = this.seatRegistry[meta.ownerUid]?.[meta.vehicleKey] || {};
 			for (const seatName of seatNames)
 			{
 				const seatPointObject = object.getObjectByName(seatName); if (seatPointObject === null || seatPointObject === undefined) continue;
 				if (occupiedSeats.indexOf(seatName) !== -1) continue;
+				const registryHolder = registrySeats[seatName];
+				if (registryHolder !== undefined && registryHolder !== null && registryHolder !== '' && registryHolder !== this.uid) continue;
+				if (this.pendingSeatClaims[meta.ownerUid + '_' + meta.vehicleKey + '_' + seatName] === true) continue;
 				const type = seatPointObject.userData?.seat_type === SeatType.Driver ? SeatType.Driver : SeatType.Passenger;
 				const rawEntryNames = (seatPointObject.userData?.entry_points || '').toString().split(';').filter((name: string) => name.length > 0);
 				const match = seatName.match(/(\d+)$/);
@@ -1183,20 +1295,72 @@ export class NetworkManager
 		const candidate = this.findRemoteCarCandidate(position, 14, wantsToDrive);
 		if (candidate === null) return false;
 
-		this.db.ref('vehicleRequests/' + candidate.ownerUid).push({
-			from: this.uid,
-			username: this.username,
-			lobby: this.lobby,
-			type: 'car',
-			mode: wantsToDrive ? 'driver' : 'passenger',
-			key: candidate.vehicleKey,
-			remoteKey: candidate.key,
-			requestedSeat: candidate.seatName || '',
-			requestedSeatType: candidate.seatType || '',
-			at: Date.now(),
-		});
+		const seatName = candidate.seatName || '';
+		if (seatName === '')
+		{
+			this.db.ref('vehicleRequests/' + candidate.ownerUid).push({
+				from: this.uid,
+				username: this.username,
+				lobby: this.lobby,
+				type: 'car',
+				mode: wantsToDrive ? 'driver' : 'passenger',
+				key: candidate.vehicleKey,
+				remoteKey: candidate.key,
+				at: Date.now(),
+			});
+			this.notice('Requesting ' + candidate.key + '...');
+			return true;
+		}
 
-		this.notice('Requesting ' + candidate.key + '...');
+		const pendingKey = candidate.ownerUid + '_' + candidate.vehicleKey + '_' + seatName;
+		if (this.pendingSeatClaims[pendingKey] === true) return true;
+		this.pendingSeatClaims[pendingKey] = true;
+		this.notice('Claiming seat...');
+
+		this.tryClaimSeat(candidate.ownerUid, candidate.vehicleKey, seatName, this.uid).then((committed) =>
+		{
+			delete this.pendingSeatClaims[pendingKey];
+			if (!committed)
+			{
+				this.notice('Seat was just taken.');
+				return;
+			}
+
+			if (candidate.seatType === SeatType.Driver)
+			{
+				// Server granted the driver seat: owner transfers the real vehicle.
+				this.db.ref('vehicleRequests/' + candidate.ownerUid).push({
+					from: this.uid,
+					username: this.username,
+					lobby: this.lobby,
+					type: 'car',
+					mode: 'driver',
+					key: candidate.vehicleKey,
+					remoteKey: candidate.key,
+					requestedSeat: seatName,
+					requestedSeatType: candidate.seatType,
+					at: Date.now(),
+				});
+				this.notice('Requesting ' + candidate.key + '...');
+				return;
+			}
+
+			// Passenger: seat already arbitrated by the server; enter directly
+			// into the rendered remote vehicle without an owner round-trip.
+			this.receiveSeatClaim({
+				lobby: this.lobby,
+				type: 'seat',
+				key: candidate.vehicleKey,
+				originalKey: candidate.vehicleKey,
+				remoteKey: candidate.key,
+				ownerUid: candidate.ownerUid,
+				vehicleKey: candidate.vehicleKey,
+				seatName: seatName,
+				seatType: candidate.seatType,
+				originalOwner: candidate.ownerUid,
+			});
+		}).catch(() => { delete this.pendingSeatClaims[pendingKey]; });
+
 		return true;
 	}
 
@@ -1208,6 +1372,7 @@ export class NetworkManager
 		const key = claim.vehicleKey || claim.key || '';
 		if (key === '') return;
 
+		if (claim.seatName !== '') this.releaseSeatRegistry(ownerUid, key, claim.seatName, this.uid);
 		this.db.ref('vehicleRequests/' + ownerUid).push({
 			from: this.uid,
 			lobby: this.lobby,
@@ -1336,6 +1501,22 @@ export class NetworkManager
 					character.takeControl();
 				}
 			}
+
+			// Ack receipt so the previous owner removes its copy now (not before).
+			const originalOwner = transfer.originalOwner || '';
+			if (originalOwner !== '' && originalOwner !== this.uid && this.db !== null)
+			{
+				const ackSeatName = car.seats.find((seat) => seat.type === SeatType.Driver)?.seatPointObject?.name || '';
+				this.db.ref('vehicleRequests/' + originalOwner).push({
+					from: this.uid,
+					lobby: this.lobby,
+					type: 'car',
+					mode: 'driverReceived',
+					key: transfer.key,
+					seatName: ackSeatName,
+					at: Date.now(),
+				});
+			}
 		});
 	}
 
@@ -1376,6 +1557,10 @@ export class NetworkManager
 				scope.notice('Scenario is restricted in multiplayer.');
 				return;
 			}
+			// Leaving the scenario vacates any server-registered remote seat.
+			const localCharacter: any = scope.getLocalCharacter();
+			const remoteClaim = localCharacter?.occupyingSeat?.remoteClaim;
+			if (remoteClaim !== undefined && remoteClaim !== null) scope.releaseRemoteVehicleSeat(remoteClaim);
 			original(scenarioID, loadingManager);
 		};
 	}
@@ -1646,9 +1831,17 @@ class RemotePlayer
 		if (this.attachedToSeat) return;
 		if (this.poseInitialized)
 		{
-			const t = 1 - Math.exp(-Math.max(0, timeStep) * 18);
-			this.object.position.lerp(this.targetPosition, t);
-			this.object.rotation.y = lerpAngle(this.object.rotation.y, this.targetRotationY, t);
+			if (this.object.position.distanceTo(this.targetPosition) > 2)
+			{
+				this.object.position.copy(this.targetPosition);
+				this.object.rotation.y = this.targetRotationY;
+			}
+			else
+			{
+				const t = 1 - Math.exp(-Math.max(0, timeStep) * 32);
+				this.object.position.lerp(this.targetPosition, t);
+				this.object.rotation.y = lerpAngle(this.object.rotation.y, this.targetRotationY, t);
+			}
 		}
 	}
 

@@ -37,6 +37,16 @@
           "$uid": {
             ".write": "!newData.exists() || newData.child('count').val() <= 3"
           }
+        },
+        "vehicleSeats": {
+          ".read": true,
+          "$ownerUid": {
+            "$vehicleKey": {
+              "$seatName": {
+                ".write": "!newData.exists() || newData.isString()"
+              }
+            }
+          }
         }
       }
     },

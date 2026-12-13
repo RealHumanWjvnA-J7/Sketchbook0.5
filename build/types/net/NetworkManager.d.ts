@@ -55,6 +55,7 @@ export declare class NetworkManager {
     private vehicleRef;
     private vehicleRequestsRef;
     private vehicleTransfersRef;
+    private vehicleSeatsRef;
     private vehiclesRef;
     private moderationListener;
     private lobbyCounts;
@@ -65,6 +66,8 @@ export declare class NetworkManager {
     private remoteVehicleBodies;
     private remoteVehicleMeta;
     private remoteSeatClaims;
+    private seatRegistry;
+    private pendingSeatClaims;
     private playerSyncTimer;
     private publishedVehicleKeys;
     private publishedSpawnCount;
@@ -104,6 +107,10 @@ export declare class NetworkManager {
     private listenRemotePlayers;
     private syncRemotePlayer;
     private findPublishedVehicle;
+    private seatRegistryRef;
+    /** Server-arbitrated claim: exactly one holder wins per seat, even on simultaneous requests. */
+    private tryClaimSeat;
+    private releaseSeatRegistry;
     private handleVehicleRequest;
     private findFreeSeat;
     private hasAnySharedOccupants;

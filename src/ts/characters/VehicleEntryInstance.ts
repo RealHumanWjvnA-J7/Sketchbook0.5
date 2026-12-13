@@ -10,7 +10,7 @@ function key(x: number, z: number): string { return String(x) + ':' + String(z);
 function clamp(value: number, min: number, max: number): number { return Math.max(min, Math.min(max, value)); }
 function flatDistance(a: THREE.Vector3, b: THREE.Vector3): number { return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
 
-function segmentClear(physicsWorld: CANNON.World, fromX: number, fromZ: number, toX: number, toZ: number, y: number): boolean
+function segmentClear(physicsWorld: CANNON.World, fromX: number, fromZ: number, toX: number, toZ: number, y: number, mask: number = CollisionGroups.Default | CollisionGroups.Vehicles | CollisionGroups.TrimeshColliders): boolean
 {
 	if (physicsWorld === undefined || physicsWorld === null || typeof physicsWorld.raycastClosest !== 'function') return true;
 	const dx = toX - fromX; const dz = toZ - fromZ; const totalLength = Math.sqrt(dx * dx + dz * dz);
@@ -20,7 +20,7 @@ function segmentClear(physicsWorld: CANNON.World, fromX: number, fromZ: number, 
 	try
 	{
 		hit = physicsWorld.raycastClosest(from, to, {
-			collisionFilterMask: CollisionGroups.Default | CollisionGroups.Vehicles | CollisionGroups.TrimeshColliders,
+			collisionFilterMask: mask,
 			skipBackfaces: true,
 		}, result);
 	}
@@ -125,7 +125,8 @@ export class VehicleEntryInstance
 	private blockedTime: number = 0;
 	private approachTime: number = 0;
 	private planned: boolean = false;
-	private readonly arrivalRadius: number = .16;
+	private readonly arrivalRadius: number = .3;
+	private readonly directRange: number = 3;
 	private readonly entryHeightTolerance: number = 2;
 
 	constructor(character: Character) { this.character = character; }
@@ -147,12 +148,21 @@ export class VehicleEntryInstance
 		}
 
 		this.approachTime += safeTimeStep; if (this.approachTime > 20) { this.cancel(); return; }
-		if (!this.planned) this.replan(characterWorldPos, entryPointWorldPos);
+
+		// Close to the door: go straight in (original behaviour), no grid detour.
+		const closeDirect = horizontalDistanceToGoal <= this.directRange;
+		if (closeDirect)
+		{
+			this.waypoints = [entryPointWorldPos.clone().setY(characterWorldPos.y)];
+			this.waypointIndex = 0;
+			this.planned = true;
+		}
+		else if (!this.planned) this.replan(characterWorldPos, entryPointWorldPos);
 
 		while (this.waypointIndex < this.waypoints.length - 1)
 		{
 			const waypoint = this.waypoints[this.waypointIndex];
-			if (flatDistance(waypoint, characterWorldPos) > .25) break;
+			if (flatDistance(waypoint, characterWorldPos) > .35) break;
 			this.waypointIndex++;
 		}
 
@@ -183,11 +193,31 @@ export class VehicleEntryInstance
 
 	private replan(start: THREE.Vector3, goal: THREE.Vector3): void
 	{
-		const path = findGridPath(this.character.world?.physicsWorld, start, goal);
+		const physicsWorld = this.character.world?.physicsWorld;
+		const path = findGridPath(physicsWorld, start, goal);
 		if (path === null || path.length === 0) this.waypoints = [goal.clone().setY(start.y)];
-		else this.waypoints = path.map((point) => point.clone().setY(start.y));
+		else
+		{
+			// Line-of-sight smoothing: skip intermediate cells whenever the straight
+			// segment is clear. This removes most grid zig-zag / spin near doors.
+			const points = path.map((point) => point.clone().setY(start.y));
+			const smoothed: THREE.Vector3[] = [start.clone().setY(start.y)];
+			let anchorIndex = 0;
+			for (let i = 2; i < points.length; i++)
+			{
+				const from = points[anchorIndex]; const to = points[i];
+				const previous = points[i - 1];
+				if (!segmentClear(physicsWorld, from.x, from.z, to.x, to.z, start.y))
+				{
+					smoothed.push(previous.clone()); anchorIndex = i - 1;
+				}
+			}
+			if (points.length > 0) smoothed.push(points[points.length - 1].clone());
+			this.waypoints = smoothed.slice(1);
+			if (this.waypoints.length === 0) this.waypoints = [goal.clone().setY(start.y)];
+		}
 		this.waypointIndex = 0; this.planned = true;
-		if (this.waypoints.length > 1 && flatDistance(this.waypoints[0], start) < .25) this.waypointIndex = 1;
+		if (this.waypoints.length > 1 && flatDistance(this.waypoints[0], start) < .35) this.waypointIndex = 1;
 	}
 
 	private cancel(): void

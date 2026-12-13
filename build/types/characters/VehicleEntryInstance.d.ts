@@ -13,6 +13,7 @@ export declare class VehicleEntryInstance {
     private approachTime;
     private planned;
     private readonly arrivalRadius;
+    private readonly directRange;
     private readonly entryHeightTolerance;
     constructor(character: Character);
     update(timeStep: number): void;

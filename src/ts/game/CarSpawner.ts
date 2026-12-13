@@ -55,6 +55,8 @@ export class CarSpawner implements IUpdatable
 	private mouseNDC: THREE.Vector2 = new THREE.Vector2(0, 0);
 	private rayLength: number = 150;
 	private lastGoodTarget: THREE.Vector3 = null;
+	private placementBlocked: boolean = false;
+	private lastBlockedHint: boolean = null;
 
 	constructor(world: World)
 	{
@@ -129,14 +131,8 @@ export class CarSpawner implements IUpdatable
 		if (this.active) this.cancel(); else this.start(this.vehicleType);
 	}
 
-	public start(vehicleType: SpawnVehicleType = 'car'): void
+	private getFootprint(vehicleType: SpawnVehicleType): [number, number, number]
 	{
-		if (this.active) return;
-		this.vehicleType = vehicleType;
-		this.active = true;
-		this.outline.visible = true;
-
-		// Keep the existing car silhouette; show each vehicle's footprint.
 		const footprints: { [key: string]: [number, number, number] } = {
 			truck: [1.32, 1.1, 3.42],
 			van: [1.32, 1.23, 3.12],
@@ -144,9 +140,23 @@ export class CarSpawner implements IUpdatable
 			hatchback: [1.24, 1.08, 2.68],
 			offroad: [1.42, 0.98, 2.76]
 		};
-		const footprint = footprints[vehicleType];
-		if (footprint !== undefined) this.outline.scale.set(footprint[0] / 1.9, footprint[1] / 1.2, footprint[2] / 4.3);
-		else this.outline.scale.set(1, 1, 1);
+		return footprints[vehicleType] || [1.9, 1.2, 4.3];
+	}
+
+	public start(vehicleType: SpawnVehicleType = 'car'): void
+	{
+		if (this.active) return;
+		this.vehicleType = vehicleType;
+		this.active = true;
+		this.outline.visible = true;
+		this.mouseNDC.set(0, 0);	// start centred; stale pointer-lock mouse can fling the aim
+		this.lastGoodTarget = null;
+		this.placementBlocked = false;
+		this.lastBlockedHint = null;
+
+		// Keep the existing car silhouette; show each vehicle's footprint.
+		const footprint = this.getFootprint(vehicleType);
+		this.outline.scale.set(footprint[0] / 1.9, footprint[1] / 1.2, footprint[2] / 4.3);
 
 		if (this.hintElement !== null)
 		{
@@ -171,6 +181,12 @@ export class CarSpawner implements IUpdatable
 	public place(): void
 	{
 		if (!this.active) return;
+		this.updateOutline();
+		if (this.placementBlocked)
+		{
+			this.setHint(true);
+			return;	// keep aiming; don't spawn inside geometry/another vehicle
+		}
 
 		const network = this.world.networkManager;
 		const multiplayer = network !== undefined && network.inMultiplayer && network.isSignedIn();
@@ -269,16 +285,101 @@ export class CarSpawner implements IUpdatable
 		this.mouseNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 	}
 
+	private setHint(blocked: boolean): void
+	{
+		if (this.hintElement === null || this.lastBlockedHint === blocked) return;
+		this.lastBlockedHint = blocked;
+		this.hintElement.textContent = blocked
+			? vehicleLabel(this.vehicleType) + ' spawner — blocked here, move aim · click to place · Esc cancel · B toggles'
+			: vehicleLabel(this.vehicleType) + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
+	}
+
+	private snapToGround(point: THREE.Vector3): THREE.Vector3 | null
+	{
+		const physicsWorld = this.world.physicsWorld;
+		if (physicsWorld === undefined || physicsWorld === null) return point.clone();
+		const start = Utils.cannonVector(point.clone().add(new THREE.Vector3(0, 4, 0)));
+		const end = Utils.cannonVector(point.clone().add(new THREE.Vector3(0, -6, 0)));
+		const result = new CANNON.RaycastResult();
+		let hit = false;
+		try
+		{
+			hit = physicsWorld.raycastClosest(start, end, {
+				collisionFilterMask: CollisionGroups.Default,
+				skipBackfaces: false,
+			}, result);
+		}
+		catch (e) { return point.clone(); }
+		if (!hit) return point.clone();
+		if (result.hitNormalWorld.y < .35) return null;	// wall / steep face: not a spawn surface
+		const ground = Utils.threeVector(result.hitPointWorld);
+		return isFinite(ground.x) && isFinite(ground.y) && isFinite(ground.z) ? ground : null;
+	}
+
+	private isBlockedByVehicle(point: THREE.Vector3): boolean
+	{
+		const footprint = this.getFootprint(this.vehicleType);
+		const halfWidth = footprint[0] / 2; const halfLength = footprint[2] / 2;
+		const yaw = this.outline.rotation.y;
+		const cosYaw = Math.cos(yaw); const sinYaw = Math.sin(yaw);
+		for (const vehicle of this.world.vehicles)
+		{
+			if (vehicle === null || vehicle === undefined || vehicle.position === undefined) continue;
+			const otherType = (vehicle.userData?.vehicleModel || 'car') as SpawnVehicleType;
+			const otherFootprint = this.getFootprint(otherType);
+			const dx = point.x - vehicle.position.x; const dz = point.z - vehicle.position.z;
+			const dy = Math.abs(point.y - vehicle.position.y);
+			if (dy >= 3) continue;
+			// Oriented-box overlap in the candidate frame (side-by-side stays allowed).
+			const localX = dx * cosYaw - dz * sinYaw;
+			const localZ = dx * sinYaw + dz * cosYaw;
+			if (Math.abs(localX) < halfWidth + otherFootprint[0] / 2 + .3 &&
+				Math.abs(localZ) < halfLength + otherFootprint[2] / 2 + .3) return true;
+		}
+
+		// Remote multiplayer vehicles occupy space too.
+		const remoteVehicles = (this.world.networkManager as any)?.remoteVehicles;
+		if (remoteVehicles !== undefined && remoteVehicles !== null)
+		{
+			for (const key in remoteVehicles)
+			{
+				if (!remoteVehicles.hasOwnProperty(key)) continue;
+				const remote = remoteVehicles[key];
+				if (remote === null || remote === undefined || remote.position === undefined) continue;
+				const dx = point.x - remote.position.x; const dz = point.z - remote.position.z;
+				const dy = Math.abs(point.y - remote.position.y);
+				if (dy >= 3) continue;
+				const localX = dx * cosYaw - dz * sinYaw;
+				const localZ = dx * sinYaw + dz * cosYaw;
+				const otherFootprint: [number, number, number] = [1.9, 1.2, 4.3];
+				if (Math.abs(localX) < halfWidth + otherFootprint[0] / 2 + .3 &&
+					Math.abs(localZ) < halfLength + otherFootprint[2] / 2 + .3) return true;
+			}
+		}
+		return false;
+	}
+
 	private updateOutline(): void
 	{
-		const target = this.getAimTarget();
-		const forward = this.getHorizontalCameraForward();
+		let target = this.getAimTarget();
+		const snapped = this.snapToGround(target);
+		this.placementBlocked = snapped === null || this.isBlockedByVehicle(snapped || target);
+		if (snapped !== null) target = snapped;
+		if (target.y < 14.989) target = target.clone().setY(14.989);
 
+		const forward = this.getHorizontalCameraForward();
 		this.outline.visible = true;
 		this.outline.position.copy(target);
 		this.outline.position.y += 0.05;
 		this.outline.rotation.set(0, Math.atan2(forward.x, forward.z), 0);
 		this.outline.updateMatrixWorld(true);
+
+		const material = this.outline.material as THREE.LineBasicMaterial;
+		if (material !== undefined && material !== null && material.color !== undefined)
+		{
+			material.color.setHex(this.placementBlocked ? 0x555555 : 0xffffff);
+		}
+		this.setHint(this.placementBlocked);
 	}
 
 	private getAimDirection(): THREE.Vector3
@@ -319,7 +420,7 @@ export class CarSpawner implements IUpdatable
 		}
 		catch (e) { hit = false; }
 
-		if (hit)
+		if (hit && result.hitNormalWorld.y >= .35)
 		{
 			const hitPoint = Utils.threeVector(result.hitPointWorld);
 			if (isFinite(hitPoint.x) && isFinite(hitPoint.y) && isFinite(hitPoint.z))

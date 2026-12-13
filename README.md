@@ -105,6 +105,8 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
   - Mega Ramp
   - Free Roam (Default)
   - Free Roam (Aviation)
+  - Harbor Island
+  - Wildwood
 - 3 spawned vehicles per player. `B`, **Spawn → Spawn car**, **Spawn truck**, **Spawn van**, **Spawn coupe**, **Spawn hatchback**, or **Spawn offroad** works, then stops at 3.
 - Lobbies are backed by Firebase Realtime Database presence.
 - Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state; pose rendering lerps at render time from 60 Hz packets.
