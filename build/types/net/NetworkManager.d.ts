@@ -90,6 +90,8 @@ export declare class NetworkManager {
     private listenLobbies;
     private playerVehicleCollisionsEnabled;
     applyRemoteCollisionFilter(enabled: boolean): void;
+    /** Teleported kinematic proxies must stay awake with fresh AABBs/interpolation. */
+    private syncRemoteBodyPose;
     private publishPlayer;
     private getLocalCharacter;
     private publishVehicles;

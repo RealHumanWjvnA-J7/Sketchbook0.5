@@ -19,6 +19,7 @@ export declare class CarSpawner implements IUpdatable {
     private canvas;
     private mouseNDC;
     private rayLength;
+    private lastGoodTarget;
     constructor(world: World);
     update(timeStep: number): void;
     toggle(): void;

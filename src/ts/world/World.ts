@@ -363,6 +363,9 @@ export class World
 		this.repairNonFiniteBodies();
 
 		this.characters.forEach((char) => {
+			// Seated characters are carried by their vehicle; respawning their detached
+			// capsule here would fight the vehicle attachment.
+			if (char.occupyingSeat !== null && char.occupyingSeat !== undefined) return;
 			if (this.isOutOfBounds(char.characterCapsule.body.position))
 			{
 				this.outOfBoundsRespawn(char.characterCapsule.body);
@@ -370,13 +373,36 @@ export class World
 		});
 
 		this.vehicles.forEach((vehicle) => {
-			if (this.isOutOfBounds(vehicle.rayCastVehicle.chassisBody.position))
+			if (!this.isOutOfBounds(vehicle.rayCastVehicle.chassisBody.position)) return;
+
+			let respawnPosition: CANNON.Vec3 = undefined;
+			const spawnPoint = vehicle.spawnPoint;
+			if (spawnPoint !== null && spawnPoint !== undefined)
 			{
-				let worldPos = new THREE.Vector3();
-				vehicle.spawnPoint.getWorldPosition(worldPos);
-				worldPos.y += 1;
-				this.outOfBoundsRespawn(vehicle.rayCastVehicle.chassisBody, Utils.cannonVector(worldPos));
+				try
+				{
+					let worldPos = new THREE.Vector3();
+					spawnPoint.getWorldPosition(worldPos);
+					if (isFinite(worldPos.x) && isFinite(worldPos.y) && isFinite(worldPos.z))
+					{
+						worldPos.y += 1;
+						respawnPosition = Utils.cannonVector(worldPos);
+					}
+				}
+				catch (e) { respawnPosition = undefined; }
 			}
+			if (respawnPosition === undefined)
+			{
+				// Shared/transferred vehicles may have no spawn point. Recover above
+				// the water at the same XZ instead of throwing every physics step.
+				const current = vehicle.rayCastVehicle.chassisBody.position;
+				respawnPosition = new CANNON.Vec3(
+					isFinite(current.x) ? THREE.MathUtils.clamp(current.x, -500, 700) : 0,
+					17,
+					isFinite(current.z) ? THREE.MathUtils.clamp(current.z, -460, 460) : 0
+				);
+			}
+			this.outOfBoundsRespawn(vehicle.rayCastVehicle.chassisBody, respawnPosition);
 		});
 	}
 
@@ -439,25 +465,34 @@ export class World
 	{
 		if (!finiteVector(position)) return true;
 
-		let inside = position.x > -211.882 && position.x < 211.882 &&
-					position.z > -169.098 && position.z < 153.232 &&
-					position.y > 0.107;
-		let belowSeaLevel = position.y < 14.989;
-
-		return !inside && belowSeaLevel;
+		const seaLevel = 14.989;
+		// Expanded areas (Harbor/Port/Wildwood) extend beyond the original XZ bounds.
+		const outsideWorld = position.x < -520 || position.x > 700 || position.z < -460 || position.z > 460;
+		// Recover promptly once submerged instead of sinking to y<=0.107; the old
+		// inside test kept counting deep water inside the original XZ as "inside".
+		if (position.y < seaLevel - 2) return true;
+		if (position.y < seaLevel && outsideWorld) return true;
+		return position.y < 0.107;
 	}
 
 	public outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void
 	{
-		let newPos = position || new CANNON.Vec3(0, 16, 0);
+		let newPos = position !== undefined && finiteVector(position) ? position : new CANNON.Vec3(0, 16, 0);
 		let newQuat = new CANNON.Quaternion(0, 0, 0, 1);
 
 		body.position.copy(newPos);
+		body.previousPosition.copy(newPos);
 		body.interpolatedPosition.copy(newPos);
 		body.quaternion.copy(newQuat);
+		(body as any).previousQuaternion.copy(newQuat);
 		body.interpolatedQuaternion.copy(newQuat);
 		body.velocity.setZero();
 		body.angularVelocity.setZero();
+		body.force.setZero();
+		body.torque.setZero();
+		body.aabbNeedsUpdate = true;
+		body.allowSleep = false;
+		body.wakeUp();
 	}
 
 	/**

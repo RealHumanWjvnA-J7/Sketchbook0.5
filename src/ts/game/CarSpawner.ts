@@ -54,6 +54,7 @@ export class CarSpawner implements IUpdatable
 	private canvas: HTMLElement;
 	private mouseNDC: THREE.Vector2 = new THREE.Vector2(0, 0);
 	private rayLength: number = 150;
+	private lastGoodTarget: THREE.Vector3 = null;
 
 	constructor(world: World)
 	{
@@ -75,6 +76,7 @@ export class CarSpawner implements IUpdatable
 		this.outline.position.y = 0.6;
 		this.outline.renderOrder = 1001;
 		this.outline.visible = false;
+		this.outline.frustumCulled = false;
 		this.outline.userData.noLOD = true;
 		// `EdgesGeometry` has no shadows; rendering LOD shouldn't touch it (not a Mesh anyway)
 		this.world.graphicsWorld.add(this.outline);
@@ -272,10 +274,11 @@ export class CarSpawner implements IUpdatable
 		const target = this.getAimTarget();
 		const forward = this.getHorizontalCameraForward();
 
+		this.outline.visible = true;
 		this.outline.position.copy(target);
 		this.outline.position.y += 0.05;
 		this.outline.rotation.set(0, Math.atan2(forward.x, forward.z), 0);
-		this.outline.updateMatrixWorld();
+		this.outline.updateMatrixWorld(true);
 	}
 
 	private getAimDirection(): THREE.Vector3
@@ -318,19 +321,33 @@ export class CarSpawner implements IUpdatable
 
 		if (hit)
 		{
-			return Utils.threeVector(result.hitPointWorld);
+			const hitPoint = Utils.threeVector(result.hitPointWorld);
+			if (isFinite(hitPoint.x) && isFinite(hitPoint.y) && isFinite(hitPoint.z))
+			{
+				this.lastGoodTarget = hitPoint.clone();
+				if (hitPoint.y < 14.989) hitPoint.y = 14.989;	// never park the outline under terrain/water
+				return hitPoint;
+			}
 		}
 
-		// Fall back to a point in front of the camera, dropped toward y=0 when aiming down.
-		let target = origin.clone().add(direction.clone().multiplyScalar(8));
+		// No hit: reuse the last valid ground point if we have one. Otherwise project
+		// to sea level (not y=0, which is ~15 m under the terrain and invisible).
+		if (this.lastGoodTarget !== null)
+		{
+			const fallback = this.lastGoodTarget.clone();
+			if (fallback.y < 14.989) fallback.y = 14.989;
+			return fallback;
+		}
 
+		let target = origin.clone().add(direction.clone().multiplyScalar(8));
 		if (direction.y < -0.01)
 		{
-			const t = (0 - origin.y) / direction.y;
+			const t = (14.989 - origin.y) / direction.y;
 			if (t > 0 && t < this.rayLength) target = origin.clone().add(direction.clone().multiplyScalar(t));
 		}
 
-		if (target.y < 0) target.y = 0;
+		if (!isFinite(target.x) || !isFinite(target.z)) target.set(origin.x, 14.989, origin.z);
+		if (target.y < 14.989) target.y = 14.989;
 		return target;
 	}
 }

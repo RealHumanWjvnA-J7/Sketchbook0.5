@@ -63,7 +63,7 @@ Singleplayer scenarios from `world.glb`:
 
 ## Physics accuracy
 
-Frame deltas are finite + clamped; Cannon accumulators, vectors, quaternions, rendered poses, and wheel poses are checked before reuse. Quaternions are normalized; trigonometric inputs are clamped; zero-length directions fall back safely. Angle helpers normalize inputs instead of returning `NaN`. Non-finite body state is recovered without creating fake collisions. Steering uses horizontal drift, absolute speed, safe denominators, and corrected speed clamps. Braking applies to all wheels. Box + trimesh scene collision use transformed world geometry, scene scaling, and (for Cannon trimeshes) 32-bit indices. Spring simulators reject invalid time steps + catch-up explosions and sanitize invalid numeric inputs.
+Frame deltas are finite + clamped; Cannon accumulators, vectors, quaternions, rendered poses, and wheel poses are checked before reuse. Quaternions are normalized; trigonometric inputs are clamped; zero-length directions fall back safely. Angle helpers normalize inputs instead of returning `NaN`. Non-finite body state is recovered without creating fake collisions. Steering uses horizontal drift, absolute speed, safe denominators, and corrected speed clamps. Braking applies to all wheels. Bodies submerged below sea level recover promptly (including null-spawn-point vehicles) instead of sinking until far below the map. Box + trimesh scene collision use transformed world geometry, scene scaling, and (for Cannon trimeshes) 32-bit indices. Spring simulators reject invalid time steps + catch-up explosions and sanitize invalid numeric inputs.
 
 ## Collision
 
@@ -110,7 +110,7 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
 - Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state; pose rendering lerps at render time from 60 Hz packets.
 - Vehicle pose sync; remote cars, trucks, vans, coupes, hatchbacks, off-road vehicles, planes, helicopters render with real models + synced wheels.
 - All car-based vehicles can be claimed/entered. Empty shared cars retain the ownership-transfer flow for a driver; **multiseat** remote claims reserve individual free seats in place. One driver can share a car with any available passengers; claims are per seat rather than per vehicle, no occupied seat is overwritten, no duplicate is created, and seats are released on exit / disconnect. Only the driver receives vehicle controls.
-- Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**.
+- Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**. Kinematic proxies stay awake with fresh AABBs/interpolated poses and explicit Characters/Vehicles shape filters, so collisions keep working after the remote body moves.
 - Text chat: Global + Proximity.
 - Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. **Push-to-talk** + in-game toggle. Microphone permission required.
 

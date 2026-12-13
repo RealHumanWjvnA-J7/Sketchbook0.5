@@ -472,18 +472,51 @@ export class NetworkManager
 		for (const uid in this.remotePlayerBodies)
 		{
 			const body = this.remotePlayerBodies[uid];
+			body.collisionFilterGroup = CollisionGroups.Characters;
 			body.collisionFilterMask = enabled ? -1 : ~CollisionGroups.Vehicles;
-			// If remote player is in a vehicle, remote car carries collision.
-			if (this.remotePlayers[uid] !== undefined && this.remotePlayers[uid].object.visible === false) body.collisionResponse = false;
+			body.allowSleep = false;
+			for (const shape of body.shapes)
+			{
+				shape.collisionFilterGroup = CollisionGroups.Characters;
+				shape.collisionFilterMask = enabled
+					? ~CollisionGroups.TrimeshColliders
+					: ~(CollisionGroups.TrimeshColliders | CollisionGroups.Vehicles);
+			}
 		}
 
 		for (const key in this.remoteVehicleBodies)
 		{
 			const body = this.remoteVehicleBodies[key];
+			body.collisionFilterGroup = CollisionGroups.Vehicles;
 			body.collisionFilterMask = enabled ? -1 : ~CollisionGroups.Characters;
+			body.allowSleep = false;
+			for (const shape of body.shapes)
+			{
+				shape.collisionFilterGroup = CollisionGroups.Vehicles;
+				shape.collisionFilterMask = enabled
+					? ~CollisionGroups.TrimeshColliders
+					: ~(CollisionGroups.TrimeshColliders | CollisionGroups.Characters);
+			}
 		}
+	}
 
-		// Note `body.collisionFilterMask=0` is not needed; both sides check masks.
+	/** Teleported kinematic proxies must stay awake with fresh AABBs/interpolation. */
+	private syncRemoteBodyPose(body: CANNON.Body, x: number, y: number, z: number, quaternion?: CANNON.Quaternion): void
+	{
+		body.position.set(x, y, z);
+		body.previousPosition.copy(body.position);
+		body.interpolatedPosition.copy(body.position);
+		if (quaternion !== undefined)
+		{
+			body.quaternion.copy(quaternion);
+			(body as any).previousQuaternion.copy(quaternion);
+			body.interpolatedQuaternion.copy(quaternion);
+		}
+		body.velocity.setZero();
+		body.angularVelocity.setZero();
+		body.allowSleep = false;
+		body.aabbNeedsUpdate = true;
+		body.wakeUp();
 	}
 
 	private publishPlayer(): void
@@ -717,6 +750,7 @@ export class NetworkManager
 
 			const body = new CANNON.Body({ mass: 0 });
 			body.type = CANNON.Body.KINEMATIC;
+			body.allowSleep = false;
 			body.collisionFilterGroup = CollisionGroups.Vehicles;
 			body.collisionFilterMask = this.playerVehicleCollisionsEnabled() ? -1 : ~CollisionGroups.Characters;
 
@@ -744,7 +778,12 @@ export class NetworkManager
 				halfX = 0.71; halfY = 0.55; halfZ = 1.38;
 			}
 
-			body.addShape(new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)));
+			const shape = new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ));
+			shape.collisionFilterGroup = CollisionGroups.Vehicles;
+			shape.collisionFilterMask = this.playerVehicleCollisionsEnabled()
+				? ~CollisionGroups.TrimeshColliders
+				: ~(CollisionGroups.TrimeshColliders | CollisionGroups.Characters);
+			body.addShape(shape);
 			this.world.physicsWorld.addBody(body);
 			this.remoteVehicleBodies[key] = body;
 			this.remoteVehicleMeta[key] = { ownerUid: uid, vehicleKey: vehicleKey, type: Number(data.type) || 2 };
@@ -775,10 +814,10 @@ export class NetworkManager
 		const body = this.remoteVehicleBodies[key];
 		if (body !== undefined)
 		{
-			body.position.set(px, py, pz);
-			body.quaternion.set(qx, qy, qz, qw);
-			body.velocity.setZero();
-			body.angularVelocity.setZero();
+			const syncedQuaternion = new CANNON.Quaternion(qx, qy, qz, qw);
+			if (quaternionLengthSq > 0.000001 && isFinite(quaternionLengthSq)) syncedQuaternion.normalize();
+			else syncedQuaternion.set(0, 0, 0, 1);
+			this.syncRemoteBodyPose(body, px, py, pz, syncedQuaternion);
 		}
 	}
 
@@ -818,9 +857,15 @@ export class NetworkManager
 
 			const body = new CANNON.Body({ mass: 0 });
 			body.type = CANNON.Body.KINEMATIC;
+			body.allowSleep = false;
 			body.collisionFilterGroup = CollisionGroups.Characters;
 			body.collisionFilterMask = this.playerVehicleCollisionsEnabled() ? -1 : ~CollisionGroups.Vehicles;
-			body.addShape(new CANNON.Box(new CANNON.Vec3(0.25, 0.57, 0.25)));
+			const shape = new CANNON.Box(new CANNON.Vec3(0.25, 0.57, 0.25));
+			shape.collisionFilterGroup = CollisionGroups.Characters;
+			shape.collisionFilterMask = this.playerVehicleCollisionsEnabled()
+				? ~CollisionGroups.TrimeshColliders
+				: ~(CollisionGroups.TrimeshColliders | CollisionGroups.Vehicles);
+			body.addShape(shape);
 			this.world.physicsWorld.addBody(body);
 			this.remotePlayerBodies[uid] = body;
 			remote.setupMaterials((material) => {
@@ -869,10 +914,9 @@ export class NetworkManager
 		const body = this.remotePlayerBodies[uid];
 		if (body !== undefined)
 		{
-			body.position.set(px, py, pz);
-			body.velocity.setZero();
-			body.angularVelocity.setZero();
-			body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), rotationY);
+			const syncedQuaternion = new CANNON.Quaternion();
+			syncedQuaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), rotationY);
+			this.syncRemoteBodyPose(body, px, py, pz, syncedQuaternion);
 			body.collisionResponse = data.inVehicle === true ? false : true;
 		}
 	}
