@@ -213,6 +213,73 @@ Still available under **Settings → Shadows**:
 
 Race scenarios have checkpoint markers, laps, positions, standings, current/best lap times, and saved best laps.
 
+## Developer handoff (read this first if the chat moves)
+
+This fork is a heavily extended Sketchbook 0.5. The game in `index.html` loads `build/assets/world.glb` and `build/sketchbook.min.js`. Everything below is true as of the latest `main` commit; when in doubt, trust the code + this section over older docs.
+
+### Repo map
+
+- `src/ts/world/World.ts` — renderer, main loop, physics stepping (fixed 60 Hz Cannon with sanitized/clamped frame deltas and non-finite body repair), settings (`params`), shadow/light-leak/render-scale/low-power application, scenario launching, out-of-bounds/water recovery, `H`/`T` key handling.
+- `src/ts/core/InputManager.ts` — keyboard/mouse/pointer-lock routing to the current `IInputReceiver`; tracks physically held keys so controller+keyboard OR together safely; `isUiInputBlocked` gates gameplay input while menus/chat/GUI have focus. `src/ts/core/GamepadManager.ts` — Xbox (Series X/S, One, 360, XInput) + GameSir-K1 FLUX shifted-layout normalization, context-sensitive bindings, menu navigation, hot-plug/disconnect release.
+- `src/ts/characters/Character.ts` + `character_states/` — on-foot controller, animation states, vehicle entry/exit/seat switching. Vehicle entry scoring lives in `Character.findVehicleToEnter`; approach motion (straight-in within 3 m of a door, otherwise local-grid A* with line-of-sight smoothing and stall replanning) lives in `VehicleEntryInstance.ts`.
+- `src/ts/vehicles/` — `Vehicle` base (seats/doors/wheels/first-person camera), `Car` (gears, analog `controllerSteering`, jump, reset-flip), `Truck/Van/Coupe/Hatchback/Offroad`, `Airplane`, `Helicopter`. Original steering angle/spring/speed scaling were deliberately retained.
+- `src/ts/net/NetworkManager.ts` — all multiplayer (below). `VoiceChat.ts` — WebRTC mesh voice with proximity gain.
+- `src/ts/game/LODManager.ts` — per-client object/shadow LOD centered on the **local player** (not camera), geometry bounding-sphere distances, hysteresis, original-state restore.
+- `src/ts/game/RaceManager.ts` — checkpoint discovery from scenario AI paths, laps/standings/HUD. `CarSpawner.ts` — `B`/GUI spawner with ground-snapped placement, blocked-placement feedback, per-player cap of 3 in multiplayer.
+- `src/ts/ui/MenuManager.ts` — main menu, settings (Display/Controls/World/Chat/Voice/Debug), chat panel, admin. `src/ts/core/SketchbookGUI.ts` — right-panel GUI; persists scalar settings to `localStorage` key `sketchbook.gui.settings`.
+- `src/ts/characters/PlayerTexture.ts` — applies `build/assets/texture.png` to every `boxman` material (local/AI/remote), `flipY=false`, sRGB, white tint.
+- `src/ts/physics/colliders/` — Box/Trimesh colliders. Trimeshes are world-space, chunked (≤48 m / ≤256 tris) and centered per chunk for broadphase cost; `src/lib/cannon/cannon.js` is a locally patched Cannon fork (Uint32 trimesh indices, octree query pruning, collision-matrix reset optimization, quaternion normalization/clamping fixes). Do not replace it with stock cannon.js casually.
+- `build/assets/world.glb` — the whole map (original areas + Harbor Island + Container Port + Wildwood). Scenes: races, stunts, default/aviation free roam, `harbor_free`, `harbor_race`, `port_free`, `wild_free`, `wild_race`.
+- `tools/prepare-firebase-site.js` — assembles the Firebase Hosting `site/` output (hub page + `site/projects/Sketchbook0.5/`).
+- `functions/` — scheduled `dailyReset` (prepared, **not deployed**; needs Blaze). See `docs/HOSTING.md`.
+
+### Build & deploy
+
+```bash
+npm run build            # production bundle + generated types in build/
+npm run dev              # webpack dev server (dev bundle contains dev client; never publish it)
+npm run deploy:firebase  # build + prepare site + deploy Hosting only
+npx firebase-tools@11.24.0 deploy --only database   # deploy RTDB rules after editing database.rules.json
+npm run deploy:all       # hosting + database + firestore rules + functions (needs Blaze for functions)
+```
+
+Live URLs: hub `https://realhumanname.web.app/`, game `https://realhumanname.web.app/projects/Sketchbook0.5/`, GitHub Pages mirror `https://realhumanwjvna-j7.github.io/Sketchbook0.5/`. GitHub Actions build/deploy Pages on push to `main`. Firebase projects: hosting site `realhumanname`, RTDB project `multiplayer-626a6`. After any source change: rebuild, verify no `webpack-dev-server/client` string in `build/sketchbook.min.js`, `git diff --check`, commit the generated `build/` outputs too (they are tracked), push, redeploy Firebase, and verify the live bundle + `world.glb` markers.
+
+### Multiplayer model (Firebase Realtime Database, guest mode)
+
+No Firebase Auth/Firestore. Identity is a guest uid + username in `localStorage` (`sketchbook.guest`); anyone named `RealHumanName` is client-side admin only (not secure). Lobbies `Lobby1`–`Lobby10` under `lobbies/{lobby}/`.
+
+- `players/{uid}` — pose (x/y/z), yaw `rotation`, `animation`, `inVehicle`, `vehicleOwnerUid`, `vehicleKey`, `seatName`; published at 60 Hz. `inVehicle` is true for **any occupied seat** (driver or passenger), derived from `occupyingSeat`, not just the driver.
+- `vehicles/{ownerUid}/{key}` — pose quaternion, `vehicleModel`, wheels, `occupiedSeats` + `occupants`; 60 Hz. Remote vehicles render from this with short dead-reckoning (no exponential trailing), and their physics proxies are kinematic bodies that stay awake with refreshed AABBs.
+- `vehicleSeats/{ownerUid}/{vehicleKey}/{seatName}` — **server-arbitrated seat registry**: claims/releases are RTDB transactions (exactly one holder wins), with `onDisconnect().remove()`. Passenger claims enter directly after winning; driver claims transfer the vehicle and the claimant acks (`driverReceived`) before the owner removes its copy. Releases happen on exit, scenario launch, lobby leave, and disconnect.
+- `vehicleRequests/{uid}` / `vehicleTransfers/{uid}` — legacy/owner-mediated request and transfer queues (driver transfer, owner-initiated seat grants).
+- `spawns/{uid}/count` — per-player spawned-vehicle count (max 3), checked in `CarSpawner` against both local and remote counts.
+- `chat/{lobby}/messages`, `voice/{lobby}/{uid}` (WebRTC signaling), `presence/{uid}`, `bans/`, `moderation/` (name-gated admin kick/ban).
+
+Scenario restriction in multiplayer: `stunt_2`, `stunt_1`, `default`, `default001`, `harbor_free`, `wild_free` only (see `MULTIPLAYER_SCENARIOS`). Remote collision proxies (players/cars) follow synced poses and respect **Settings → World → Player/Vehicle Collisions** at both body and shape level. Physics is **client-authoritative** — the owner simulates, others mirror kinematic proxies; there is no server physics. See `docs/SERVER_AUTHORITATIVE_MULTIPLAYER.md` for the migration notes.
+
+### Settings & persistence gotchas
+
+- GUI settings persist in `localStorage` (`sketchbook.gui.settings`) and are restored on load — a saved `Player_Vehicle_Collisions=false` makes multiplayer car collisions look broken even though defaults are on. Check there first when collision reports come in.
+- `Controller_Camera_Sensitivity` defaults to 6 (controller-only, independent of mouse sensitivity). Low Power Mode snapshots/restores render distance, shadow map size, solver iterations, and substeps; first-run low-power auto-detection applies to Chromebooks/weak GPUs (`?quality=low|high` URL param overrides).
+- `H` hides menus only (frames/HUD/chat stay), `Shift+H` reopens the main menu, `T` toggles chat, `R` resets a flipped car, `B` spawner, `F` enter/exit, `G` passenger entry, `X` seat switch, `V` first-person, `Shift+C` free camera, `Shift+R` restart scenario.
+
+### Known limitations (honest list)
+
+- No server-authoritative physics; remote vehicles/players are kinematic proxies synced at 60 Hz. Fast remote motion can still tunnel visually for a frame or two.
+- Scenario vehicles spawn per-client; when a remote proxy supersedes an uncontrolled local copy at the same spot, the local copy is removed (dedupe), so a car can vanish locally when its owner leaves.
+- Scheduled `dailyReset` Cloud Function is prepared in `functions/` but **not deployed** (needs Blaze); it only clears transient data (chat/presence/lobbies/voice/moderation/requests/transfers/spawns), never accounts/bans.
+- Vehicle-entry A* is a local grid search around player↔door, not a full navmesh; close range (<3 m) intentionally goes straight in.
+- Background/hidden tabs throttle `requestAnimationFrame`, so physics/network tests in unfocused tabs can look frozen even though the focused client is fine.
+
+### Handoff checklist
+
+1. `git fetch` and check `origin/main` first — Claude/user may have pushed map or physics updates (the map is `world.glb`; source-vs-generated conflicts usually only occur in `build/sketchbook.min.js`, which is safe to regenerate from merged source with `npm run build`).
+2. Rebuild, run `git diff --check`, confirm no dev-client string in the bundle, commit generated outputs with the source change.
+3. Deploy hosting (`npm run deploy:firebase`); deploy `database` rules separately whenever `database.rules.json` changes.
+4. Verify live bundle markers (feature strings), `world.glb` scenario names, and GitHub Actions (build + Pages) before declaring done.
+5. Keep hostile test state out of production lobbies: use two tabs with distinct guest uids in `Lobby9`/`Lobby10`, leave the lobby when finished.
+
 ## Credits
 
 Original Sketchbook by [swift502](https://github.com/swift502). Contributors: aleqsunder, barhatsor, danshuri.
