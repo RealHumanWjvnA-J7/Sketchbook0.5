@@ -76,6 +76,12 @@ export declare class World {
     updatePhysics(timeStep: number): void;
     private repairNonFiniteBodies;
     isOutOfBounds(position: CANNON.Vec3): boolean;
+    /** XZ triangles of the ocean surface (ax, az, bx, bz, cx, cz per triangle). */
+    private oceanTriangles;
+    private addOceanFootprint;
+    /** True where the ocean surface (or its edge, within 3 m) is above this XZ point. */
+    isOverOcean(x: number, z: number): boolean;
+    private oceanCovers;
     outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void;
     /**
      * Rendering loop.

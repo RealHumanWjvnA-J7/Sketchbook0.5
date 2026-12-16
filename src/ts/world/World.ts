@@ -468,11 +468,59 @@ export class World
 		const seaLevel = 14.989;
 		// Expanded areas (Harbor/Port/Wildwood) extend beyond the original XZ bounds.
 		const outsideWorld = position.x < -520 || position.x > 700 || position.z < -460 || position.z > 460;
-		// Recover promptly once submerged instead of sinking to y<=0.107; the old
-		// inside test kept counting deep water inside the original XZ as "inside".
-		if (position.y < seaLevel - 2) return true;
+		// Recover promptly once submerged instead of sinking to y<=0.107, but only where
+		// there is water: the ocean has a hole under the main platform, whose tunnels and
+		// sunken track sections sit below sea level and are dry.
+		if (position.y < seaLevel - 2 && this.isOverOcean(position.x, position.z)) return true;
 		if (position.y < seaLevel && outsideWorld) return true;
 		return position.y < 0.107;
+	}
+
+	/** XZ triangles of the ocean surface (ax, az, bx, bz, cx, cz per triangle). */
+	private oceanTriangles: number[] = [];
+
+	private addOceanFootprint(mesh: THREE.Mesh): void
+	{
+		const geometry = mesh.geometry as THREE.BufferGeometry;
+		const position = geometry?.attributes?.position;
+		if (position === undefined) return;
+		mesh.updateWorldMatrix(true, false);
+		const index = geometry.index;
+		const count = index !== null ? index.count : position.count;
+		const point = new THREE.Vector3();
+		for (let i = 0; i + 2 < count; i += 3)
+		{
+			for (let k = 0; k < 3; k++)
+			{
+				const vertex = index !== null ? index.getX(i + k) : i + k;
+				point.set(position.getX(vertex), position.getY(vertex), position.getZ(vertex)).applyMatrix4(mesh.matrixWorld);
+				this.oceanTriangles.push(point.x, point.z);
+			}
+		}
+	}
+
+	/** True where the ocean surface (or its edge, within 3 m) is above this XZ point. */
+	public isOverOcean(x: number, z: number): boolean
+	{
+		if (this.oceanTriangles.length === 0) return true;	// no ocean data: treat everything as sea, as before
+		const margin = 3;
+		return this.oceanCovers(x, z) || this.oceanCovers(x + margin, z) || this.oceanCovers(x - margin, z)
+			|| this.oceanCovers(x, z + margin) || this.oceanCovers(x, z - margin);
+	}
+
+	private oceanCovers(x: number, z: number): boolean
+	{
+		const t = this.oceanTriangles;
+		for (let i = 0; i < t.length; i += 6)
+		{
+			const d1 = (x - t[i + 2]) * (t[i + 1] - t[i + 3]) - (t[i] - t[i + 2]) * (z - t[i + 3]);
+			const d2 = (x - t[i + 4]) * (t[i + 3] - t[i + 5]) - (t[i + 2] - t[i + 4]) * (z - t[i + 5]);
+			const d3 = (x - t[i]) * (t[i + 5] - t[i + 1]) - (t[i + 4] - t[i]) * (z - t[i + 1]);
+			const negative = d1 < 0 || d2 < 0 || d3 < 0;
+			const positive = d1 > 0 || d2 > 0 || d3 > 0;
+			if (!(negative && positive)) return true;
+		}
+		return false;
 	}
 
 	public outOfBoundsRespawn(body: CANNON.Body, position?: CANNON.Vec3): void
@@ -646,6 +694,7 @@ export class World
 					if (child.material.name === 'ocean')
 					{
 						this.registerUpdatable(new Ocean(child, this));
+						this.addOceanFootprint(child);
 					}
 				}
 
