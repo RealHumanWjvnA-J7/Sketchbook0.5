@@ -341,3 +341,104 @@ body.chat-disabled #chat-panel,
 body.chat-hidden #chat-panel {
 	display: none !important;
 }
+
+/* Controller test + setup (Settings → Controller setup / test) */
+.menu-button:focus,
+.menu-setting input:focus,
+.menu-setting select:focus {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
+.controller-prompt {
+	border: 1px solid #666;
+	padding: 10px 12px;
+	font-size: 13px;
+	color: #ddd;
+}
+
+.controller-prompt.active {
+	background: #fff;
+	color: #000;
+	border-color: #fff;
+	font-weight: 700;
+}
+
+.controller-grid {
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	gap: 4px;
+}
+
+.controller-cell {
+	border: 1px solid #555;
+	color: #999;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 12px;
+	text-align: center;
+	padding: 6px 0;
+}
+
+.controller-cell.on {
+	background: #fff;
+	color: #000;
+	border-color: #fff;
+}
+
+.controller-analog {
+	display: flex;
+	gap: 10px;
+	align-items: flex-end;
+}
+
+.controller-stick {
+	position: relative;
+	width: 84px;
+	height: 84px;
+	border: 1px solid #666;
+}
+
+.controller-stick span,
+.controller-bar span {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -18px;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 11px;
+	color: #999;
+	text-align: center;
+}
+
+.controller-dot {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 10px;
+	height: 10px;
+	margin: -5px 0 0 -5px;
+	background: #fff;
+}
+
+.controller-bar {
+	position: relative;
+	width: 22px;
+	height: 84px;
+	border: 1px solid #666;
+}
+
+.controller-fill {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 0;
+	background: #fff;
+}
+
+.controller-raw {
+	margin-top: 16px;
+	font-family: 'Cutive Mono', monospace;
+	font-size: 11px;
+	word-break: break-word;
+}

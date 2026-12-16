@@ -1,6 +1,6 @@
 import { World } from '../world/World';
 import { NetworkManager } from '../net/NetworkManager';
-declare type Screen = 'main' | 'play' | 'settings' | 'account' | 'admin' | 'lobbies';
+declare type Screen = 'main' | 'play' | 'settings' | 'account' | 'admin' | 'lobbies' | 'controller' | 'players';
 export declare class MenuManager {
     world: World;
     network: NetworkManager;
@@ -16,14 +16,25 @@ export declare class MenuManager {
     private channel;
     private status;
     private adminTimer;
+    private playersTimer;
     private settings;
     constructor(world: World, network: NetworkManager);
     showMainMenu(): void;
     showPlayMenu(): void;
     showLobbies(): void;
     showSettings(): void;
+    /**
+     * Live controller test + guided setup. The setup asks for each control in turn and stores
+     * the result for that controller, for pads the browser doesn't map as standard.
+     */
+    showController(): void;
+    private controllerListening;
+    private renderController;
+    private renderControllerLive;
     showAccount(): void;
     showAdmin(): void;
+    /** Who's in the lobby, how far away, and a way to meet up. */
+    showPlayers(): void;
     hideMenu(): void;
     showMenu(): void;
     toggleMenu(): void;

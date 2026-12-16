@@ -45,15 +45,14 @@ export class Sitting extends CharacterStateBase
 		{
 			if (this.character.vehicleEntryInstance.wantsToDrive)
 			{
-				for (const possibleDriverSeat of this.seat.connectedSeats)
+				// Slide over only into a free driver's seat (someone may have got in meanwhile).
+				const driverSeat = this.seat.connectedSeats.find((seat) => seat.type === SeatType.Driver && (seat.occupiedBy === null || seat.occupiedBy === undefined));
+				if (driverSeat !== undefined)
 				{
-					if (possibleDriverSeat.type === SeatType.Driver)
-					{
-						if (this.seat.door?.rotation > 0) this.seat.door.physicsEnabled = true;
-						this.character.setState(new SwitchingSeats(this.character, this.seat, possibleDriverSeat));
-						break;
-					}
+					if (this.seat.door?.rotation > 0) this.seat.door.physicsEnabled = true;
+					this.character.setState(new SwitchingSeats(this.character, this.seat, driverSeat));
 				}
+				else this.character.vehicleEntryInstance = null;
 			}
 			else
 			{

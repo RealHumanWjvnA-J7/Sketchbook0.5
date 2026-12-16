@@ -18,6 +18,8 @@ export declare class Car extends Vehicle implements IControllable {
     private timeToShift;
     private canTiltForwards;
     private characterWantsToExit;
+    /** Whether the player was already braking when they asked to get out (so we don't release their brake). */
+    private brakeHeldByPlayer;
     constructor(gltf: any, handlingSetup?: any);
     noDirectionPressed(): boolean;
     update(timeStep: number): void;

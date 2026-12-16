@@ -1,8 +1,9 @@
 import { World } from '../world/World';
 import { NetworkManager, LOBBY_NAMES, AdminUserRow } from '../net/NetworkManager';
 import { ChatChannel } from '../net/types';
+import { PAD_BUTTONS } from '../core/GamepadLayout';
 
-type Screen = 'main' | 'play' | 'settings' | 'account' | 'admin' | 'lobbies';
+type Screen = 'main' | 'play' | 'settings' | 'account' | 'admin' | 'lobbies' | 'controller' | 'players';
 
 interface SettingOption
 {
@@ -39,6 +40,7 @@ export class MenuManager
 	private channel: ChatChannel = 'global';
 	private status: HTMLElement;
 	private adminTimer: number = null;
+	private playersTimer: number = null;
 
 	private settings: SettingRow[] = [];
 
@@ -103,6 +105,16 @@ export class MenuManager
 
 		this.addTitle('Main menu');
 		this.addButton('Play', () => this.showPlayMenu(), true);
+		if (this.network.inMultiplayer)
+		{
+			this.addButton('Players (' + (this.network.getRemotePlayerList().length + 1) + ')', () => this.showPlayers());
+			this.addButton('Leave ' + this.network.lobby, () => {
+				const lobby = this.network.lobby;
+				this.network.leaveLobby();
+				this.world.console?.addMessage('Left ' + lobby + '. Singleplayer.');
+				this.showMainMenu();
+			});
+		}
 		this.addButton('Settings', () => this.showSettings());
 		this.addButton('Account Settings', () => this.showAccount());
 
@@ -171,9 +183,170 @@ export class MenuManager
 			if (setting.options !== undefined) this.addSelect(setting.label, value, setting.options, (v) => this.changeSetting(setting, v));
 			else if (typeof value === 'boolean') this.addCheckbox(setting.label, value, (v) => this.changeSetting(setting, v));
 			else if (typeof value === 'number') this.addSlider(setting.label, value, setting.min || 0, setting.max || 1, setting.step || 0.01, (v) => this.changeSetting(setting, v));
+			if (setting.key === 'Controller_Invert_Y') this.addButton('Controller setup / test', () => this.showController());
 		}
 
 		this.addButton('Back', () => this.showMainMenu());
+	}
+
+	/**
+	 * Live controller test + guided setup. The setup asks for each control in turn and stores
+	 * the result for that controller, for pads the browser doesn't map as standard.
+	 */
+	public showController(): void
+	{
+		const gamepads = this.world.inputManager?.gamepadManager;
+		this.screen = 'controller';
+		this.clear();
+		this.addTitle('Controller');
+		if (gamepads === undefined) { this.addNote('Controller support is unavailable.'); this.addButton('Back', () => this.showSettings()); return; }
+
+		if (!this.controllerListening)
+		{
+			this.controllerListening = true;
+			gamepads.onSetupChanged.push(() => { if (this.screen === 'controller') this.renderController(); });
+		}
+
+		const info = document.createElement('div');
+		info.className = 'menu-note controller-info';
+		this.content.appendChild(info);
+
+		const prompt = document.createElement('div');
+		prompt.className = 'controller-prompt';
+		this.content.appendChild(prompt);
+
+		this.addNote('On this screen A / B / X / Y and the bumpers only light up their boxes. With the controller: D-pad moves, Menu (Start) selects, View goes back.');
+
+		const grid = document.createElement('div');
+		grid.className = 'controller-grid';
+		for (const name of PAD_BUTTONS)
+		{
+			const cell = document.createElement('div');
+			cell.className = 'controller-cell';
+			cell.dataset.control = name;
+			cell.textContent = name;
+			grid.appendChild(cell);
+		}
+		this.content.appendChild(grid);
+
+		const analog = document.createElement('div');
+		analog.className = 'controller-analog';
+		for (const stick of ['L', 'R'])
+		{
+			const box = document.createElement('div');
+			box.className = 'controller-stick';
+			box.dataset.stick = stick;
+			const dot = document.createElement('div');
+			dot.className = 'controller-dot';
+			box.appendChild(dot);
+			const label = document.createElement('span');
+			label.textContent = stick + ' stick';
+			box.appendChild(label);
+			analog.appendChild(box);
+		}
+		for (const trigger of ['LT', 'RT'])
+		{
+			const bar = document.createElement('div');
+			bar.className = 'controller-bar';
+			bar.dataset.trigger = trigger;
+			const fill = document.createElement('div');
+			fill.className = 'controller-fill';
+			bar.appendChild(fill);
+			const label = document.createElement('span');
+			label.textContent = trigger;
+			bar.appendChild(label);
+			analog.appendChild(bar);
+		}
+		this.content.appendChild(analog);
+
+		const raw = document.createElement('div');
+		raw.className = 'menu-note controller-raw';
+		this.content.appendChild(raw);
+
+		this.addButton('Set up controller (press each button)', () => { gamepads.startSetup(); this.renderController(); }, true).dataset.role = 'setup-start';
+		this.addButton('Skip this control', () => gamepads.skipSetupStep()).dataset.role = 'setup-skip';
+		this.addButton('Cancel setup', () => gamepads.cancelSetup()).dataset.role = 'setup-cancel';
+		this.addButton('Reset to automatic layout', () => { gamepads.resetLayout(); this.renderController(); }).dataset.role = 'setup-reset';
+		this.addButton('Back', () => { gamepads.cancelSetup(); this.showSettings(); }).dataset.role = 'back';
+
+		this.renderController();
+		const tick = () =>
+		{
+			if (this.screen !== 'controller' || !this.visible) return;
+			this.renderControllerLive();
+			window.requestAnimationFrame(tick);
+		};
+		window.requestAnimationFrame(tick);
+	}
+
+	private controllerListening: boolean = false;
+
+	private renderController(): void
+	{
+		const gamepads = this.world.inputManager?.gamepadManager;
+		if (gamepads === undefined) return;
+		const setup = gamepads.getSetupState();
+		const prompt = this.content.querySelector('.controller-prompt') as HTMLElement;
+		if (prompt !== null)
+		{
+			prompt.textContent = setup.active
+				? 'Step ' + setup.step + ' / ' + setup.total + ': ' + setup.prompt + (setup.message ? '  —  ' + setup.message : '')
+				: (setup.message || 'Press buttons and move the sticks: the matching boxes light up. If one is wrong or missing, run the setup.');
+			prompt.classList.toggle('active', setup.active);
+		}
+		const show = (role: string, visible: boolean) =>
+		{
+			const el = this.content.querySelector('[data-role="' + role + '"]') as HTMLElement;
+			if (el !== null) el.style.display = visible ? '' : 'none';
+		};
+		show('setup-start', !setup.active);
+		show('setup-reset', !setup.active);
+		show('setup-skip', setup.active);
+		show('setup-cancel', setup.active);
+		this.renderControllerLive();
+	}
+
+	private renderControllerLive(): void
+	{
+		const gamepads = this.world.inputManager?.gamepadManager;
+		if (gamepads === undefined) return;
+		const status = gamepads.getStatus();
+		const info = this.content.querySelector('.controller-info') as HTMLElement;
+		const raw = this.content.querySelector('.controller-raw') as HTMLElement;
+		if (info === null || raw === null) return;
+
+		if (status === null)
+		{
+			info.textContent = 'No controller detected. Connect it, then press any button (browsers hide controllers until a button is pressed).';
+			raw.textContent = '';
+			return;
+		}
+		info.textContent = status.id + '  ·  browser mapping: ' + (status.mapping || 'non-standard') + '  ·  layout: ' + status.layoutName;
+
+		for (const name of PAD_BUTTONS)
+		{
+			const cell = this.content.querySelector('.controller-cell[data-control="' + name + '"]') as HTMLElement;
+			if (cell !== null) cell.classList.toggle('on', status.state.buttons[name] > 0.5);
+		}
+		const sticks: { [key: string]: [number, number] } = { L: [status.state.axes.LX, status.state.axes.LY], R: [status.state.axes.RX, status.state.axes.RY] };
+		for (const key of Object.keys(sticks))
+		{
+			const dot = this.content.querySelector('.controller-stick[data-stick="' + key + '"] .controller-dot') as HTMLElement;
+			if (dot !== null)
+			{
+				dot.style.left = (50 + sticks[key][0] * 40) + '%';
+				dot.style.top = (50 + sticks[key][1] * 40) + '%';
+			}
+		}
+		for (const trigger of ['LT', 'RT'])
+		{
+			const fill = this.content.querySelector('.controller-bar[data-trigger="' + trigger + '"] .controller-fill') as HTMLElement;
+			if (fill !== null) fill.style.height = Math.round(status.state.buttons[trigger] * 100) + '%';
+		}
+
+		const pressed = status.rawButtons.map((v, i) => v > 0.5 ? String(i) : '').filter((s) => s !== '');
+		const axes = status.rawAxes.map((v, i) => i + ':' + (v >= 0 ? '+' : '') + v.toFixed(2));
+		raw.textContent = 'Raw buttons down: ' + (pressed.length > 0 ? pressed.join(', ') : 'none') + '   ·   raw axes: ' + axes.join('  ');
 	}
 
 	public showAccount(): void
@@ -231,6 +404,68 @@ export class MenuManager
 			if (this.adminTimer !== null) { window.clearInterval(this.adminTimer); this.adminTimer = null; }
 			this.showMainMenu();
 		});
+	}
+
+	/** Who's in the lobby, how far away, and a way to meet up. */
+	public showPlayers(): void
+	{
+		if (!this.network.inMultiplayer) { this.showMainMenu(); return; }
+		this.screen = 'players';
+		this.clear();
+		this.addTitle('Players in ' + this.network.lobby);
+		const summary = document.createElement('div');
+		summary.className = 'menu-note players-summary';
+		this.content.appendChild(summary);
+
+		const tableWrap = document.createElement('div');
+		tableWrap.className = 'menu-table-wrap';
+		const table = document.createElement('table');
+		table.className = 'menu-table';
+		table.innerHTML = '<thead><tr><th>Player</th><th>Distance</th><th>Status</th><th></th></tr></thead>';
+		const tbody = document.createElement('tbody');
+		tbody.className = 'player-rows';
+		table.appendChild(tbody);
+		tableWrap.appendChild(table);
+		this.content.appendChild(tableWrap);
+
+		const render = () =>
+		{
+			if (this.screen !== 'players') return;
+			const rows = this.network.getRemotePlayerList();
+			const ping = this.network.getNetworkMetrics().pingMs;
+			summary.textContent = (rows.length + 1) + ' in lobby · you are ' + this.network.username + (ping > 0 ? ' · ping ' + Math.round(ping) + ' ms' : '');
+			tbody.innerHTML = '';
+			if (rows.length === 0)
+			{
+				const tr = document.createElement('tr'); const td = document.createElement('td');
+				td.colSpan = 4; td.textContent = 'Nobody else here yet.';
+				tr.appendChild(td); tbody.appendChild(tr);
+			}
+			for (const row of rows)
+			{
+				const tr = document.createElement('tr');
+				for (const text of [row.username, row.distance < 1000 ? Math.round(row.distance) + ' m' : (row.distance / 1000).toFixed(1) + ' km', row.inVehicle ? 'in a vehicle' : 'on foot'])
+				{
+					const td = document.createElement('td'); td.textContent = text; tr.appendChild(td);
+				}
+				const actions = document.createElement('td');
+				const go = document.createElement('button');
+				go.textContent = 'Go to';
+				go.title = 'Move next to ' + row.username;
+				go.onclick = () => { if (this.network.teleportToPlayer(row.uid)) this.hideMenu(); };
+				actions.appendChild(go);
+				tr.appendChild(actions);
+				tbody.appendChild(tr);
+			}
+		};
+		render();
+		if (this.playersTimer !== null) window.clearInterval(this.playersTimer);
+		this.playersTimer = window.setInterval(() => {
+			if (this.screen !== 'players' || !this.visible) { window.clearInterval(this.playersTimer); this.playersTimer = null; return; }
+			render();
+		}, 1000);
+
+		this.addButton('Back', () => this.showMainMenu());
 	}
 
 	public hideMenu(): void
@@ -323,6 +558,9 @@ export class MenuManager
 			{ key: 'Shadow_LOD', label: 'Shadow LOD', section: 'World' },
 			{ key: 'Shadow_LOD_Distance', label: 'Shadow LOD Distance', section: 'World', min: 20, max: 500, step: 10 },
 			{ key: 'Player_Vehicle_Collisions', label: 'Player / Vehicle Collisions', section: 'World', handler: (v) => this.world.applyPlayerVehicleCollisions(v) },
+
+			// Multiplayer
+			{ key: 'Name_Tags', label: 'Player Name Tags', section: 'Multiplayer' },
 
 			// Chat
 			{ key: 'Chat_Enabled', label: 'Chat', section: 'Chat' },

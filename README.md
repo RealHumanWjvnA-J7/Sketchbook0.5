@@ -109,7 +109,8 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
   - Wildwood
 - 3 spawned vehicles per player. `B`, **Spawn → Spawn car**, **Spawn truck**, **Spawn van**, **Spawn coupe**, **Spawn hatchback**, or **Spawn offroad** works, then stops at 3.
 - Lobbies are backed by Firebase Realtime Database presence.
-- Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state; pose rendering lerps at render time from 60 Hz packets.
+- Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state and a name tag; poses are interpolated from 20 Hz snapshots (see *Multiplayer model* below).
+- Main menu → **Players**: who is in the lobby, how far away, on foot or driving, and **Go to** (teleport next to them).
 - Vehicle pose sync; remote cars, trucks, vans, coupes, hatchbacks, off-road vehicles, planes, helicopters render with real models + synced wheels.
 - All car-based vehicles can be claimed/entered. Empty shared cars retain the ownership-transfer flow for a driver; **multiseat** remote claims reserve individual free seats in place. One driver can share a car with any available passengers; claims are per seat rather than per vehicle, no occupied seat is overwritten, no duplicate is created, and seats are released on exit / disconnect. Only the driver receives vehicle controls.
 - Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**. Kinematic proxies stay awake with fresh AABBs/interpolated poses and explicit Characters/Vehicles shape filters, so collisions keep working after the remote body moves.
@@ -130,38 +131,37 @@ Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greys
 
 `build/assets/texture.png` replaces the shared `boxman.glb` base-color texture for local, AI, and remote players. The original UVs, materials, skeleton, and animations are preserved; material tint is normalized to white, `flipY` is `false`, and `texture.png` is loaded with sRGB encoding.
 
-## Xbox controller
+## Controllers
 
-**Xbox Series X/S, Xbox One, Xbox 360, Xbox Wireless, and standard XInput controllers** are supported through the browser Gamepad API. Connect before or after launching; hot-plug and disconnect release held actions. Keyboard + mouse remain fully usable and OR with controller-held controls. **Settings → Controls** has Controller Enabled, Deadzone, Sensitivity, **Camera Sensitivity (6× default)**, and Invert Y. No controller remapping file or server setup is needed.
+**Xbox Series X/S, Xbox One, Xbox 360 and other XInput pads** work out of the box. So do **Xbox-style pads in HID / Android / DirectInput mode**, such as the **GameSir K1 FLUX** and many 8BitDo, GameSir and PowerA pads. Browsers report those with a non-standard button order (LB = 6, RB = 7, triggers = 8/9), the right stick on a different axis, and the D-pad as a single "hat" axis; `GamepadLayout.ts` detects and maps all of this, including the Windows/macOS and Linux axis orders. Connect before or after launching. Hot-plug and disconnect release held actions, and keyboard + mouse keep working alongside the pad.
+
+**Settings → Controls → Controller setup / test** shows every button, stick and trigger live. If anything is wrong, **Set up controller** asks you to press each control in turn. The recorded layout is saved for that controller (in `localStorage`) and wins over the automatic one; **Reset to automatic layout** removes it. Settings also has Controller Enabled, Deadzone, Sensitivity, Camera Sensitivity (6× default) and Invert Y.
 
 ### Gameplay
 
-| Controller | On foot | In car | In aircraft / helicopter |
+| Controller | On foot | In car | In plane / helicopter |
 | --- | --- | --- | --- |
 | Left stick | Move | Analog steer | Pitch + roll |
-| Right stick | Camera | Camera | Camera; aircraft / helicopter yaw uses D-pad right + down |
-| **RT** | — | **Accelerate** | Accelerate / ascend |
-| **LT** | — | **Brake + reverse** | Brake / reverse |
-| **B** | Enter passenger | **Brake** | Brake in aircraft; B or LT or A descend in helicopter |
-| **A** | **Jump alias** | **Jump** | Brake; A + LT descend in helicopter |
-| **X** | **Push-to-talk** | **Push-to-talk** | **Push-to-talk** |
-| **RB** | **Enter** | **Exit** | **Enter / exit** inside; **enter** on foot |
-| **LB** | **Open / close menu** | **Open / close menu** | **Open / close menu** |
-| **Y** | **Jump** | **Jump** | — |
-| LS click | Sprint | — | Wheel brake in aircraft; fast in free camera |
+| Right stick | Camera | Camera | Camera |
+| **RT** | — | **Throttle** | Throttle / ascend |
+| **LT** | — | **Brake / reverse** (like `S`) | Brake / descend |
+| **A** | Jump | Jump | — (helicopter: descend) |
+| **B** | Enter as **passenger** | **Handbrake** (like `Space`) | Brake / descend |
+| **Y** | Jump | Jump | — |
+| **X** | Push-to-talk | Push-to-talk | Push-to-talk |
+| **RB** | **Enter** (driver seat first) | **Exit** (a tap is enough: the car brakes to a stop, then you get out) | Exit |
+| **LB** | Open / close menu | Open / close menu | Open / close menu |
+| LS click | Sprint | Switch seat | Wheel brake (plane) |
 | RS click | — | First-person toggle | First-person toggle |
-| **D-pad up** | **Car spawner** | **Car spawner** | **Car spawner** |
-| **D-pad left** | **Chat** | **Chat** | **Chat** |
-| D-pad right / down | Secondary movement where available | Secondary movement where available | Aircraft yaw |
-| View | Spawn chooser | Reset flip | Reset in vehicle where supported |
+| D-pad up | Car spawner | Car spawner | Car spawner |
+| D-pad left | Chat | Chat | Chat |
+| D-pad right / down | — | — | Yaw right / left |
+| View | — | Reset flipped car | Switch seat |
 | Menu / Guide | Main menu | Main menu | Main menu |
-| Share (Series X/S when exposed) | Chat | Chat | Chat |
-
-Controller steering includes deadzone, curved response, analog magnitude, safe speed scaling + drift correction, disconnected-pad release, and context-sensitive driving. Original car steering angle, spring damping, maximum steering, speed scaling, and reset/direction logic are retained. Independent voice push-to-talk uses **X**. RB enter prefers a free driver seat; **B** on foot requests a free passenger seat; B inside cars brakes.
 
 ### Menu
 
-D-pad + left stick navigate; **A** activate; **B** Back; **Y** Settings; **LB**, **Menu**, or **Guide** hide / close; **View** Main; **D-pad left** or **Share** toggle chat when exposed. Slider left/right adjusts; select left/right changes; checkbox A toggles. A on-screen keyboard for chat/user-name fields is not added; keyboard remains available.
+D-pad or left stick moves between buttons; **A** activates; **B** goes back; **Y** opens Settings; **LB**, **Menu** or **Guide** closes; **View** goes to the main menu. Left/right adjust sliders and select boxes.
 
 ## Controls
 
@@ -170,8 +170,8 @@ D-pad + left stick navigate; **A** activate; **B** Back; **Y** Settings; **LB**,
 | `W A S D` | Move / steer |
 | `Shift` | Sprint |
 | `Space` | Jump / handbrake |
-| `F` / `G` | Enter nearest free **driver** / **passenger** seat (scored free-door matching + local-grid **A\* obstacle-aware auto-approach + replanning**; falls back to any free seat) |
-| `F` | Exit vehicle |
+| `F` / `G` | Enter the best free **driver** / **passenger** seat. Seats are scored by the real walking distance around cars and walls (not straight-line distance); the character walks around obstacles to the door and replans if something moves. You can let go of the movement keys once it starts walking. |
+| `F` | Exit vehicle (a tap is enough; a rolling car brakes to a stop first; throttle cancels) |
 | `V` | Car camera / first-person toggle |
 | `R` | Reset flipped vehicle upright |
 | `T` | Show / hide chat |
@@ -220,8 +220,8 @@ This fork is a heavily extended Sketchbook 0.5. The game in `index.html` loads `
 ### Repo map
 
 - `src/ts/world/World.ts` — renderer, main loop, physics stepping (fixed 60 Hz Cannon with sanitized/clamped frame deltas and non-finite body repair), settings (`params`), shadow/light-leak/render-scale/low-power application, scenario launching, out-of-bounds/water recovery, `H`/`T` key handling.
-- `src/ts/core/InputManager.ts` — keyboard/mouse/pointer-lock routing to the current `IInputReceiver`; tracks physically held keys so controller+keyboard OR together safely; `isUiInputBlocked` gates gameplay input while menus/chat/GUI have focus. `src/ts/core/GamepadManager.ts` — Xbox (Series X/S, One, 360, XInput) + GameSir-K1 FLUX shifted-layout normalization, context-sensitive bindings, menu navigation, hot-plug/disconnect release.
-- `src/ts/characters/Character.ts` + `character_states/` — on-foot controller, animation states, vehicle entry/exit/seat switching. Vehicle entry scoring lives in `Character.findVehicleToEnter`; approach motion (straight-in within 3 m of a door, otherwise local-grid A* with line-of-sight smoothing and stall replanning) lives in `VehicleEntryInstance.ts`.
+- `src/ts/core/InputManager.ts` — keyboard/mouse/pointer-lock routing to the current `IInputReceiver`; tracks physically held keys so controller+keyboard OR together safely; `isUiInputBlocked` gates gameplay input while menus/chat/GUI have focus. `src/ts/core/GamepadLayout.ts` — turns any browser `Gamepad` into named Xbox controls: standard mapping, the HID layout (GameSir K1 FLUX etc., hat-switch D-pad, Windows/macOS vs Linux axis order) and per-controller recorded layouts. `src/ts/core/GamepadManager.ts` — edge-triggered context bindings (on foot / car / plane / helicopter / free camera), camera stick, menu navigation, the setup recorder, hot-plug/disconnect release.
+- `src/ts/characters/Character.ts` + `character_states/` — on-foot controller, animation states, vehicle entry/exit/seat switching. `Character.findVehicleToEnter` scores seats by planned path length (+ height difference + seat-type penalty; a passenger seat next to a free driver seat counts as "slide over"). `VehicleEntryPlanner.ts` plans the walk: every car's collision hull projected to the ground and grown by the character radius, upright static boxes as extra obstacles, a visibility graph over the hull corners with lazy raycasts against static geometry, a grid A* fallback, and a final approach square to the door. `VehicleEntryInstance.ts` follows it (replans when the car moves, stall detection, keeps walking after the key is released, 20 s timeout).
 - `src/ts/vehicles/` — `Vehicle` base (seats/doors/wheels/first-person camera), `Car` (gears, analog `controllerSteering`, jump, reset-flip), `Truck/Van/Coupe/Hatchback/Offroad`, `Airplane`, `Helicopter`. Original steering angle/spring/speed scaling were deliberately retained.
 - `src/ts/net/NetworkManager.ts` — all multiplayer (below). `VoiceChat.ts` — WebRTC mesh voice with proximity gain.
 - `src/ts/game/LODManager.ts` — per-client object/shadow LOD centered on the **local player** (not camera), geometry bounding-sphere distances, hysteresis, original-state restore.
@@ -249,8 +249,12 @@ Live URLs: hub `https://realhumanname.web.app/`, game `https://realhumanname.web
 
 No Firebase Auth/Firestore. Identity is a guest uid + username in `localStorage` (`sketchbook.guest`); anyone named `RealHumanName` is client-side admin only (not secure). Lobbies `Lobby1`–`Lobby10` under `lobbies/{lobby}/`.
 
-- `players/{uid}` — pose (x/y/z), yaw `rotation`, `animation`, `inVehicle`, `vehicleOwnerUid`, `vehicleKey`, `seatName`; published at 60 Hz. `inVehicle` is true for **any occupied seat** (driver or passenger), derived from `occupyingSeat`, not just the driver.
-- `vehicles/{ownerUid}/{key}` — pose quaternion, `vehicleModel`, wheels, `occupiedSeats` + `occupants`; 60 Hz. Remote vehicles render from this with short dead-reckoning (no exponential trailing), and their physics proxies are kinematic bodies that stay awake with refreshed AABBs.
+- `players/{uid}` — pose (x/y/z), velocity (`vx/vy/vz`, scaled to wall-clock time when the sender runs below full speed), yaw `rotation`, `animation`, `inVehicle`, `vehicleOwnerUid`, `vehicleKey`, `seatName`, sender clock `t`. `inVehicle` is true for **any occupied seat** (driver or passenger), derived from `occupyingSeat`, not just the driver.
+- `vehicles/{ownerUid}/{key}` — pose + quaternion, velocity, `vehicleModel`, compact wheels `w` (`[x, y, z, steer, radius]` per wheel; spin is recomputed by the receiver from speed), `occupiedSeats` + `occupants`, `t`. Keys (`car0`, `car1`, …) are stable per vehicle. A scenario car you drove stays published (and `claimedBy` you) after you get out, so passengers and other players keep seeing it.
+- Sending: 20 Hz, and only when something changed beyond a small tolerance; otherwise one heartbeat per second. A player standing still costs 1 write/s.
+- Receiving (`src/ts/net/SnapshotBuffer.ts`): snapshot interpolation. Each receiver learns the sender's clock offset (sliding minimum of arrival − `t`), renders remote players and cars one send interval plus a measured jitter margin in the past (typically 100–200 ms), and interpolates with Catmull-Rom/Hermite curves and quaternion slerp. A playback clock drifts toward its target instead of jumping, short gaps are bridged by up to 0.3 s of extrapolation, a pause after "at rest" is held rather than smeared, and jumps over 25 m (respawn, teleport) snap. In a synthetic test against the old 60 Hz snap-and-extrapolate code, frame-to-frame speed stutter dropped from 11.8 → 0.19 (good link) and 17.0 → 0.26 (typical Wi-Fi), with a third of the writes.
+- Remote players have name tags (fade out past 60–90 m; **Settings → Multiplayer → Player Name Tags**). Main menu → **Players** lists everyone in the lobby with distance, status and a **Go to** button (moves you next to them; on foot only), and **Leave** returns you to single player.
+- Local testing: `?rtdbEmulator=127.0.0.1:9000` (only honoured when the page itself is on `localhost`) points the game at a Firebase Realtime Database emulator.
 - `vehicleSeats/{ownerUid}/{vehicleKey}/{seatName}` — **server-arbitrated seat registry**: claims/releases are RTDB transactions (exactly one holder wins), with `onDisconnect().remove()`. Passenger claims enter directly after winning; driver claims transfer the vehicle and the claimant acks (`driverReceived`) before the owner removes its copy. Releases happen on exit, scenario launch, lobby leave, and disconnect.
 - `vehicleRequests/{uid}` / `vehicleTransfers/{uid}` — legacy/owner-mediated request and transfer queues (driver transfer, owner-initiated seat grants).
 - `spawns/{uid}/count` — per-player spawned-vehicle count (max 3), checked in `CarSpawner` against both local and remote counts.
@@ -266,7 +270,7 @@ Scenario restriction in multiplayer: `stunt_2`, `stunt_1`, `default`, `default00
 
 ### Known limitations (honest list)
 
-- No server-authoritative physics; remote vehicles/players are kinematic proxies synced at 60 Hz. Fast remote motion can still tunnel visually for a frame or two.
+- No server-authoritative physics; remote vehicles/players are kinematic proxies driven by interpolated snapshots, so they show where the other player was ~100–200 ms ago. Bumping into a remote car is resolved on your side only.
 - Scenario vehicles spawn per-client; when a remote proxy supersedes an uncontrolled local copy at the same spot, the local copy is removed (dedupe), so a car can vanish locally when its owner leaves.
 - Scheduled `dailyReset` Cloud Function is prepared in `functions/` but **not deployed** (needs Blaze); it only clears transient data (chat/presence/lobbies/voice/moderation/requests/transfers/spawns), never accounts/bans.
 - Vehicle-entry A* is a local grid search around player↔door, not a full navmesh; close range (<3 m) intentionally goes straight in.

@@ -634,78 +634,98 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	{
 		interface EntryCandidate
 		{
+			vehicle: Vehicle;
 			seat: VehicleSeat;
 			entryPoint: Object3D;
-			score: number;
+			/** Cost of the seat itself in metres of walking (sliding over, wrong seat type). */
+			penalty: number;
+			/** Whether to slide over to the driver's seat after sitting down. */
+			drive: boolean;
+			rough: number;
+			score?: number;
 		}
 
 		const playerPosition = this.position.clone();
 		if (!isFinite(playerPosition.x) || !isFinite(playerPosition.y) || !isFinite(playerPosition.z)) return;
 		const worldPos = new THREE.Vector3();
-		const preferredType = wantsToDrive ? SeatType.Driver : SeatType.Passenger;
-		const fallbackType = wantsToDrive ? SeatType.Passenger : SeatType.Driver;
 		const maxApproachDistance = 14;
-		let bestOnVehicle: { vehicle: Vehicle; entry: EntryCandidate; score: number };
+		const network = this.world.networkManager;
+		const free = (seat: VehicleSeat): boolean => seat !== null && seat !== undefined && (seat.occupiedBy === null || seat.occupiedBy === undefined)
+			&& !(network !== undefined && network.isSeatClaimedRemotely(seat.vehicle, seat));
+		const candidates: EntryCandidate[] = [];
 
 		for (const vehicle of this.world.vehicles)
 		{
 			if (vehicle === null || vehicle === undefined) continue;
 			if (!isFinite(vehicle.position.x) || !isFinite(vehicle.position.y) || !isFinite(vehicle.position.z)) continue;
-			// Cheap rejection first; actual door distance still decides which car/seat wins.
 			if (playerPosition.distanceTo(vehicle.position) > maxApproachDistance + 8) continue;
 			vehicle.updateMatrixWorld(true);
 
-			let bestOnThisVehicle: EntryCandidate;
 			for (const seat of vehicle.seats)
 			{
-				if (seat === null || seat === undefined || seat.occupiedBy !== null && seat.occupiedBy !== undefined) continue;
+				if (!free(seat)) continue;
 				if (seat.type !== SeatType.Driver && seat.type !== SeatType.Passenger) continue;
 				if (seat.entryPoints === undefined || seat.entryPoints === null) continue;
+
+				// Driving through a passenger door means sliding over: worth a short walk, not a long one.
+				const freeDriverNextDoor = seat.type === SeatType.Passenger && seat.connectedSeats.some((other) => other.type === SeatType.Driver && free(other));
+				let penalty: number; let drive: boolean;
+				if (wantsToDrive)
+				{
+					if (seat.type === SeatType.Driver) { penalty = 0; drive = true; }
+					else if (freeDriverNextDoor) { penalty = 1.6; drive = true; }
+					else { penalty = 4; drive = false; }
+				}
+				else
+				{
+					penalty = seat.type === SeatType.Passenger ? 0 : 2.5; drive = false;
+				}
 
 				for (const point of seat.entryPoints)
 				{
 					if (point === null || point === undefined) continue;
 					point.getWorldPosition(worldPos);
 					if (!isFinite(worldPos.x) || !isFinite(worldPos.y) || !isFinite(worldPos.z)) continue;
-
-					const horizontalDistance = Math.sqrt(
-						(worldPos.x - playerPosition.x) * (worldPos.x - playerPosition.x) +
-						(worldPos.z - playerPosition.z) * (worldPos.z - playerPosition.z)
-					);
 					const totalDistance = worldPos.distanceTo(playerPosition);
 					if (totalDistance > maxApproachDistance) continue;
-
-					// Prefer the requested seat type, but never reject a free fallback
-					// seat when all preferred seats are occupied.
-					const typePenalty = seat.type === preferredType ? 0 : seat.type === fallbackType ? 0.6 : 1;
-					const score = horizontalDistance + totalDistance * 0.08 + typePenalty;
-					if (bestOnThisVehicle === undefined || score < bestOnThisVehicle.score)
-					{
-						bestOnThisVehicle = { seat: seat, entryPoint: point, score: score };
-					}
+					const horizontal = Math.hypot(worldPos.x - playerPosition.x, worldPos.z - playerPosition.z);
+					candidates.push({ vehicle, seat, entryPoint: point, penalty, drive, rough: horizontal + Math.abs(worldPos.y - playerPosition.y) * .5 + penalty });
 				}
 			}
+		}
 
-			if (bestOnThisVehicle !== undefined && (bestOnVehicle === undefined || bestOnThisVehicle.score < bestOnVehicle.score))
+		// Rank by straight-line distance, then plan the walk for the closest few:
+		// the door on the far side of a car is further than it looks.
+		candidates.sort((a, b) => a.rough - b.rough);
+		let best: EntryCandidate;
+		for (const candidate of candidates.slice(0, 6))
+		{
+			if (best !== undefined && candidate.rough > best.score) break;
+			candidate.entryPoint.getWorldPosition(worldPos);
+			const walk = VehicleEntryInstance.estimatePathLength(this, candidate.entryPoint, candidate.vehicle.collision);
+			candidate.score = walk + Math.abs(worldPos.y - playerPosition.y) * .5 + candidate.penalty;
+			if (best === undefined || candidate.score < best.score) best = candidate;
+		}
+
+		// In multiplayer another player's car may be the closer one.
+		if (network !== undefined && network.inMultiplayer)
+		{
+			const remote = network.findRemoteCarCandidate(playerPosition, maxApproachDistance, wantsToDrive);
+			if (remote !== null && (best === undefined || remote.distance + .5 < best.score))
 			{
-				bestOnVehicle = { vehicle: vehicle, entry: bestOnThisVehicle, score: bestOnThisVehicle.score };
+				network.requestRemoteVehicleToEnter(playerPosition, wantsToDrive);
+				return;
 			}
 		}
 
-		if (bestOnVehicle !== undefined)
+		if (best !== undefined)
 		{
-			let vehicleEntryInstance = new VehicleEntryInstance(this);
-			vehicleEntryInstance.wantsToDrive = wantsToDrive;
-			vehicleEntryInstance.targetSeat = bestOnVehicle.entry.seat;
-			vehicleEntryInstance.entryPoint = bestOnVehicle.entry.entryPoint;
+			const vehicleEntryInstance = new VehicleEntryInstance(this);
+			vehicleEntryInstance.wantsToDrive = best.drive;
+			vehicleEntryInstance.targetSeat = best.seat;
+			vehicleEntryInstance.entryPoint = best.entryPoint;
 			this.triggerAction('up', true);
 			this.vehicleEntryInstance = vehicleEntryInstance;
-			return;
-		}
-
-		if (this.world.networkManager !== undefined && this.world.networkManager.inMultiplayer)
-		{
-			this.world.networkManager.requestRemoteVehicleToEnter(playerPosition, wantsToDrive);
 		}
 	}
 

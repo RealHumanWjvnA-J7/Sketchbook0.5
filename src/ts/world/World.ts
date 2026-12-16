@@ -872,6 +872,7 @@ export class World
 			Shadow_LOD_Distance: 120,
 			Object_LOD: false,
 			Player_Vehicle_Collisions: true,
+			Name_Tags: true,
 			Object_Render_Distance: 300,
 			Render_Scale: 1,
 			Low_Power_Mode: false,

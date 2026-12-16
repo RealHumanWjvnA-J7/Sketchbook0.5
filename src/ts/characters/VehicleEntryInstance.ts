@@ -2,116 +2,30 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon';
 import { VehicleSeat } from '../vehicles/VehicleSeat';
 import { Character } from './Character';
-import { CollisionGroups } from '../enums/CollisionGroups';
+import {
+	collectFootprints,
+	flatDistance,
+	footprintSegmentClear,
+	Footprint,
+	planEntryPath,
+	PLAN_MARGIN,
+	TIGHT_MARGIN,
+} from './VehicleEntryPlanner';
 
-interface GridPathNode { x: number; z: number; g: number; f: number; parent: string; }
-
-function key(x: number, z: number): string { return String(x) + ':' + String(z); }
 function clamp(value: number, min: number, max: number): number { return Math.max(min, Math.min(max, value)); }
-function flatDistance(a: THREE.Vector3, b: THREE.Vector3): number { return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
 
-function segmentClear(physicsWorld: CANNON.World, fromX: number, fromZ: number, toX: number, toZ: number, y: number, mask: number = CollisionGroups.Default | CollisionGroups.Vehicles | CollisionGroups.TrimeshColliders): boolean
-{
-	if (physicsWorld === undefined || physicsWorld === null || typeof physicsWorld.raycastClosest !== 'function') return true;
-	const dx = toX - fromX; const dz = toZ - fromZ; const totalLength = Math.sqrt(dx * dx + dz * dz);
-	if (totalLength < .001) return true;
-	const from = new CANNON.Vec3(fromX, y, fromZ); const to = new CANNON.Vec3(toX, y, toZ);
-	const result = new CANNON.RaycastResult(); let hit = false;
-	try
-	{
-		hit = physicsWorld.raycastClosest(from, to, {
-			collisionFilterMask: mask,
-			skipBackfaces: true,
-		}, result);
-	}
-	catch (e) { return true; }
-	if (!hit) return true;
-	const hitDx = result.hitPointWorld.x - fromX; const hitDz = result.hitPointWorld.z - fromZ;
-	const hitDistance = Math.sqrt(hitDx * hitDx + hitDz * hitDz);
-	return hitDistance > totalLength - .1;	// hit at destination doesn't block
-}
+/** Height of the character body centre above the point it stands on (matches EnteringVehicle's 0.53 lift). */
+export const CHARACTER_FEET_OFFSET = 0.53;
 
-/** 8-connected local-grid A*. Produces XZ waypoints; no external navmesh. */
-function findGridPath(physicsWorld: CANNON.World, start: THREE.Vector3, goal: THREE.Vector3): THREE.Vector3[] | null
-{
-	const cellSize = .55; const padding = 5;
-	const minX = Math.min(start.x, goal.x) - padding; const maxX = Math.max(start.x, goal.x) + padding;
-	const minZ = Math.min(start.z, goal.z) - padding; const maxZ = Math.max(start.z, goal.z) + padding;
-	const width = clamp(Math.ceil((maxX - minX) / cellSize), 4, 48); const height = clamp(Math.ceil((maxZ - minZ) / cellSize), 4, 48);
-	const y = start.y;
-	const cellX = (x: number): number => minX + (x + .5) * cellSize;
-	const cellZ = (z: number): number => minZ + (z + .5) * cellSize;
-	const cellCenter = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(cellX(x), y, cellZ(z));
-	const cellOf = (point: THREE.Vector3): { x: number; z: number } => ({
-		x: clamp(Math.floor((point.x - minX) / cellSize), 0, width - 1),
-		z: clamp(Math.floor((point.z - minZ) / cellSize), 0, height - 1),
-	});
-	const cellDistance = (x: number, z: number, target: THREE.Vector3): number =>
-	{
-		const dx = cellX(x) - target.x; const dz = cellZ(z) - target.z; return Math.sqrt(dx * dx + dz * dz);
-	};
-
-	const startCell = cellOf(start); const goalCell = cellOf(goal);
-	const startKey = key(startCell.x, startCell.z); const goalKey = key(goalCell.x, goalCell.z);
-	const open: { [k: string]: GridPathNode } = {}; const closed: { [k: string]: boolean } = {};
-	const gScore: { [k: string]: number } = {}; const allNodes: { [k: string]: GridPathNode } = {};
-	const startNode: GridPathNode = { x: startCell.x, z: startCell.z, g: 0, f: cellDistance(startCell.x, startCell.z, goal), parent: '' };
-	open[startKey] = startNode; allNodes[startKey] = startNode; gScore[startKey] = 0;
-	let iterations = 0; const maxIterations = width * height * 3;
-
-	while (Object.keys(open).length > 0 && iterations++ < maxIterations)
-	{
-		let currentKey = ''; let currentF = Number.POSITIVE_INFINITY;
-		for (const k in open) if (open.hasOwnProperty(k) && open[k].f < currentF) { currentKey = k; currentF = open[k].f; }
-		if (currentKey === '') break;
-		const current = open[currentKey]; delete open[currentKey]; closed[currentKey] = true;
-
-		if (currentKey === goalKey)
-		{
-			const reverse: THREE.Vector3[] = []; let cursorKey = currentKey;
-			while (cursorKey !== '')
-			{
-				const node = allNodes[cursorKey]; if (node === undefined) break;
-				reverse.push(cellCenter(node.x, node.z)); cursorKey = node.parent;
-			}
-			const result = reverse.reverse(); result.push(goal.clone().setY(y));
-			const compacted: THREE.Vector3[] = [];
-			for (const point of result)
-			{
-				if (compacted.length > 0 && flatDistance(compacted[compacted.length - 1], point) < .15) continue;
-				compacted.push(point);
-			}
-			return compacted;
-		}
-
-		const currentCenter = cellCenter(current.x, current.z);
-		for (let dz = -1; dz <= 1; dz++)
-		{
-			for (let dx = -1; dx <= 1; dx++)
-			{
-				if (dx === 0 && dz === 0) continue;
-				const nx = current.x + dx; const nz = current.z + dz;
-				if (nx < 0 || nz < 0 || nx >= width || nz >= height) continue;
-				const nextKey = key(nx, nz); if (closed[nextKey] === true) continue;
-				const nextCenter = cellCenter(nx, nz);
-				if (!segmentClear(physicsWorld, currentCenter.x, currentCenter.z, nextCenter.x, nextCenter.z, y)) continue;
-				if (dx !== 0 && dz !== 0)
-				{
-					const sideA = cellCenter(current.x + dx, current.z); const sideB = cellCenter(current.x, current.z + dz);
-					if (!segmentClear(physicsWorld, currentCenter.x, currentCenter.z, sideA.x, sideA.z, y)) continue;
-					if (!segmentClear(physicsWorld, currentCenter.x, currentCenter.z, sideB.x, sideB.z, y)) continue;
-				}
-
-				const tentativeG = current.g + cellSize * (dx !== 0 && dz !== 0 ? 1.414 : 1);
-				if (gScore[nextKey] !== undefined && tentativeG >= gScore[nextKey]) continue;
-				const node: GridPathNode = { x: nx, z: nz, g: tentativeG, f: tentativeG + cellDistance(nx, nz, goal) * 1.05, parent: currentKey };
-				gScore[nextKey] = tentativeG; open[nextKey] = node; allNodes[nextKey] = node;
-			}
-		}
-	}
-	return null;
-}
-
+/**
+ * Walks a character to a seat's entry point and starts the enter animation.
+ *
+ * The route comes from VehicleEntryPlanner (around vehicles, checked against
+ * walls). While walking, the next corner is skipped as soon as the character
+ * can see past it, speed drops near the door so it doesn't orbit, and when it
+ * stalls close to the door it simply enters: the door/enter animations blend
+ * the last half metre anyway.
+ */
 export class VehicleEntryInstance
 {
 	public character: Character;
@@ -121,107 +35,150 @@ export class VehicleEntryInstance
 
 	private waypoints: THREE.Vector3[] = [];
 	private waypointIndex: number = 0;
-	private lastHorizontalDistance: number = Number.POSITIVE_INFINITY;
-	private blockedTime: number = 0;
+	private plannedGoal: THREE.Vector3 = null;
+	private planAge: number = 0;
 	private approachTime: number = 0;
-	private planned: boolean = false;
+	private stallTime: number = 0;
+	private stalls: number = 0;
+	private marginBoost: number = 0;
+	private sampleTime: number = 0;
+	private samplePosition: THREE.Vector3 = null;
+	private tightFootprints: Footprint[] = [];
+	private footprintAge: number = 0;
 	private readonly arrivalRadius: number = .3;
-	private readonly directRange: number = 3;
+	private readonly lenientArrival: number = .8;
 	private readonly entryHeightTolerance: number = 2;
+	private readonly timeLimit: number = 20;
 
 	constructor(character: Character) { this.character = character; }
+
+	/** Total walking distance from the character to the door, for choosing between seats. */
+	public static estimatePathLength(character: Character, entryPoint: THREE.Object3D, targetBody: CANNON.Body): number
+	{
+		const start = character.position.clone(); start.y -= CHARACTER_FEET_OFFSET;
+		const goal = new THREE.Vector3(); entryPoint.getWorldPosition(goal);
+		const plan = planEntryPath(character.world?.physicsWorld, start, goal, targetBody, { allowGrid: false });
+		return plan.length;
+	}
 
 	public update(timeStep: number): void
 	{
 		if (this.entryPoint === null || this.entryPoint === undefined || this.targetSeat === null || this.targetSeat === undefined) return;
-		const safeTimeStep = isFinite(timeStep) ? clamp(timeStep, 0, .1) : 0;
-		const entryPointWorldPos = new THREE.Vector3(); this.entryPoint.getWorldPosition(entryPointWorldPos);
-		if (!isFinite(entryPointWorldPos.x) || !isFinite(entryPointWorldPos.y) || !isFinite(entryPointWorldPos.z)) return;
-		const characterWorldPos = new THREE.Vector3(); this.character.getWorldPosition(characterWorldPos);
-		if (!isFinite(characterWorldPos.x) || !isFinite(characterWorldPos.y) || !isFinite(characterWorldPos.z)) return;
+		const dt = isFinite(timeStep) ? clamp(timeStep, 0, .1) : 0;
+		const goal = new THREE.Vector3(); this.entryPoint.getWorldPosition(goal);
+		if (!isFinite(goal.x) || !isFinite(goal.y) || !isFinite(goal.z)) return;
+		const position = new THREE.Vector3(); this.character.getWorldPosition(position);
+		if (!isFinite(position.x) || !isFinite(position.y) || !isFinite(position.z)) return;
+		const feet = position.clone(); feet.y -= CHARACTER_FEET_OFFSET;
 
-		const viewVector = new THREE.Vector3().subVectors(entryPointWorldPos, characterWorldPos);
-		const heightDifference = Math.abs(viewVector.y); const horizontalDistanceToGoal = flatDistance(entryPointWorldPos, characterWorldPos);
-		if (horizontalDistanceToGoal < this.arrivalRadius && this.character.charState.canEnterVehicles && heightDifference < this.entryHeightTolerance)
+		// Somebody else got there first.
+		if (this.targetSeat.occupiedBy !== null && this.targetSeat.occupiedBy !== undefined && this.targetSeat.occupiedBy !== this.character)
+		{
+			this.cancel(); return;
+		}
+
+		const distance = flatDistance(goal, position);
+		const heightOk = Math.abs(goal.y + CHARACTER_FEET_OFFSET - position.y) < this.entryHeightTolerance;
+		const canEnter = this.character.charState !== undefined && this.character.charState.canEnterVehicles;
+		if (canEnter && heightOk && distance < this.arrivalRadius)
 		{
 			this.character.enterVehicle(this.targetSeat, this.entryPoint); return;
 		}
 
-		this.approachTime += safeTimeStep; if (this.approachTime > 20) { this.cancel(); return; }
+		this.approachTime += dt;
+		if (this.approachTime > this.timeLimit) { this.cancel(); return; }
 
-		// Close to the door: go straight in (original behaviour), no grid detour.
-		const closeDirect = horizontalDistanceToGoal <= this.directRange;
-		if (closeDirect)
+		// (Re)plan: first frame, when the car has moved, or after a stall.
+		this.planAge += dt;
+		if (this.plannedGoal === null || (flatDistance(this.plannedGoal, goal) > .45 && this.planAge > .25))
 		{
-			this.waypoints = [entryPointWorldPos.clone().setY(characterWorldPos.y)];
-			this.waypointIndex = 0;
-			this.planned = true;
+			this.replan(feet, goal);
 		}
-		else if (!this.planned) this.replan(characterWorldPos, entryPointWorldPos);
 
+		// Stall detection on actual movement, not on distance to the goal:
+		// walking around a car legitimately moves away from the door for a while.
+		this.sampleTime += dt;
+		if (this.samplePosition === null) this.samplePosition = position.clone();
+		if (this.sampleTime >= .4)
+		{
+			const moved = flatDistance(position, this.samplePosition);
+			if (moved < .18) this.stallTime += this.sampleTime; else this.stallTime = 0;
+			this.sampleTime = 0; this.samplePosition.copy(position);
+		}
+		if (this.stallTime >= .4)
+		{
+			this.stallTime = 0;
+			if (canEnter && heightOk && distance < this.lenientArrival)
+			{
+				this.character.enterVehicle(this.targetSeat, this.entryPoint); return;
+			}
+			this.stalls++;
+			if (this.stalls >= 6) { this.cancel(); return; }
+			this.marginBoost = Math.min(.3, this.marginBoost + .1);
+			this.replan(feet, goal);
+		}
+
+		// Refresh the cheap shortcut footprints now and then (cars can move).
+		this.footprintAge += dt;
+		if (this.footprintAge > .5 || this.tightFootprints.length === 0)
+		{
+			this.footprintAge = 0;
+			this.tightFootprints = collectFootprints(this.character.world?.physicsWorld, { x: position.x, z: position.z }, 6, feet.y, TIGHT_MARGIN);
+		}
+
+		// Advance along the route: reached the corner, or can already see the next one.
 		while (this.waypointIndex < this.waypoints.length - 1)
 		{
-			const waypoint = this.waypoints[this.waypointIndex];
-			if (flatDistance(waypoint, characterWorldPos) > .35) break;
-			this.waypointIndex++;
+			const current = this.waypoints[this.waypointIndex];
+			const next = this.waypoints[this.waypointIndex + 1];
+			const near = flatDistance(current, position);
+			if (near < .35 || (near < 1.4 && footprintSegmentClear(position, next, this.tightFootprints))) this.waypointIndex++;
+			else break;
 		}
+		const target = this.waypointIndex < this.waypoints.length ? this.waypoints[this.waypointIndex] : goal;
+		const onFinalLeg = this.waypointIndex >= this.waypoints.length - 1;
 
-		let immediateTarget = entryPointWorldPos.clone(); immediateTarget.y = characterWorldPos.y;
-		if (this.waypointIndex < this.waypoints.length)
-		{
-			immediateTarget = this.waypoints[this.waypointIndex].clone(); immediateTarget.y = characterWorldPos.y;
-		}
-		let horizontalDirection = new THREE.Vector3(immediateTarget.x - characterWorldPos.x, 0, immediateTarget.z - characterWorldPos.z);
-		if (horizontalDirection.lengthSq() < .0001)
-		{
-			horizontalDirection = new THREE.Vector3(viewVector.x, 0, viewVector.z);
-			if (horizontalDirection.lengthSq() < .0001) horizontalDirection.set(0, 0, 1); else horizontalDirection.normalize();
-		}
-		else horizontalDirection.normalize();
-		this.character.setOrientation(horizontalDirection);
+		let direction = new THREE.Vector3(target.x - position.x, 0, target.z - position.z);
+		if (onFinalLeg) direction.set(goal.x - position.x, 0, goal.z - position.z);
+		if (direction.lengthSq() < 1e-6) direction.set(goal.x - position.x, 0, goal.z - position.z);
+		if (direction.lengthSq() < 1e-6) direction = this.character.orientation.clone();
+		direction.normalize();
+		this.character.setOrientation(direction);
 
-		if (horizontalDistanceToGoal > this.arrivalRadius)
+		// Slow down for the door so the turn radius stays smaller than the miss distance.
+		let speed = .85;
+		if (onFinalLeg) speed = clamp(distance / 1.1, .5, .85);
+		// Don't march off while facing away: turn (almost) on the spot first.
+		const facing = this.character.orientation.x * direction.x + this.character.orientation.z * direction.z;
+		if (facing < 0) speed = Math.min(speed, .2);
+		this.character.setArcadeVelocityTarget(speed);
+
+		// Letting go of a movement key (or the stick) mid-approach must not stop the walk.
+		// Pressing one still cancels, in CharacterStateBase.
+		if (!this.character.actions.up.isPressed)
 		{
-			const progress = this.lastHorizontalDistance - horizontalDistanceToGoal;
-			if (progress < .002) this.blockedTime += safeTimeStep; else this.blockedTime = Math.max(0, this.blockedTime - safeTimeStep * 2);
-			if (this.blockedTime > .5) { this.blockedTime = 0; this.replan(characterWorldPos, entryPointWorldPos); }
+			this.character.vehicleEntryInstance = null;
+			this.character.triggerAction('up', true);
+			this.character.vehicleEntryInstance = this;
 		}
-		else this.blockedTime = 0;
-		this.lastHorizontalDistance = horizontalDistanceToGoal;
-		this.character.setArcadeVelocityTarget(.85);
 	}
 
-	private replan(start: THREE.Vector3, goal: THREE.Vector3): void
+	private replan(feet: THREE.Vector3, goal: THREE.Vector3): void
 	{
-		const physicsWorld = this.character.world?.physicsWorld;
-		const path = findGridPath(physicsWorld, start, goal);
-		if (path === null || path.length === 0) this.waypoints = [goal.clone().setY(start.y)];
-		else
-		{
-			// Line-of-sight smoothing: skip intermediate cells whenever the straight
-			// segment is clear. This removes most grid zig-zag / spin near doors.
-			const points = path.map((point) => point.clone().setY(start.y));
-			const smoothed: THREE.Vector3[] = [start.clone().setY(start.y)];
-			let anchorIndex = 0;
-			for (let i = 2; i < points.length; i++)
-			{
-				const from = points[anchorIndex]; const to = points[i];
-				const previous = points[i - 1];
-				if (!segmentClear(physicsWorld, from.x, from.z, to.x, to.z, start.y))
-				{
-					smoothed.push(previous.clone()); anchorIndex = i - 1;
-				}
-			}
-			if (points.length > 0) smoothed.push(points[points.length - 1].clone());
-			this.waypoints = smoothed.slice(1);
-			if (this.waypoints.length === 0) this.waypoints = [goal.clone().setY(start.y)];
-		}
-		this.waypointIndex = 0; this.planned = true;
-		if (this.waypoints.length > 1 && flatDistance(this.waypoints[0], start) < .35) this.waypointIndex = 1;
+		// Local vehicles have a collision body; multiplayer proxies keep theirs in userData.
+		const vehicle = this.targetSeat.vehicle as any;
+		const body = (vehicle?.collision || vehicle?.userData?.proxyBody) as CANNON.Body;
+		const plan = planEntryPath(this.character.world?.physicsWorld, feet, goal, body, { margin: PLAN_MARGIN + this.marginBoost });
+		this.waypoints = plan.waypoints.length > 0 ? plan.waypoints : [goal.clone()];
+		this.waypointIndex = 0;
+		this.plannedGoal = goal.clone();
+		this.planAge = 0;
 	}
 
 	private cancel(): void
 	{
-		this.character.vehicleEntryInstance = null; this.character.triggerAction('up', false);
+		this.character.vehicleEntryInstance = null;
+		this.character.triggerAction('up', false);
+		this.character.setArcadeVelocityTarget(0);
 	}
 }

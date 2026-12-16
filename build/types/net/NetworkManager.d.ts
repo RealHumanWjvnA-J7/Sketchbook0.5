@@ -5,6 +5,7 @@ import { World } from '../world/World';
 import { SeatType } from '../enums/SeatType';
 import { VoiceChat } from './VoiceChat';
 import { ChatMessage, ChatChannel } from './types';
+import { VehicleSeat } from '../vehicles/VehicleSeat';
 export declare const LOBBY_NAMES: string[];
 export declare const MULTIPLAYER_SCENARIOS: string[];
 export interface AdminUserRow {
@@ -72,6 +73,14 @@ export declare class NetworkManager {
     private publishedVehicleKeys;
     private publishedSpawnCount;
     private serverTimeOffset;
+    private lastPlayerPacket;
+    private lastPlayerSentAt;
+    private lastVehicleSent;
+    /** Game seconds per wall-clock second at the sender (slow-motion or low fps), for consistent velocities. */
+    private timeRatio;
+    private ratioWall;
+    private ratioGame;
+    private remoteWheelSpin;
     constructor(world: World);
     setUserName(name: string): Promise<void>;
     signUp(name: string, password?: string): Promise<void>;
@@ -87,6 +96,17 @@ export declare class NetworkManager {
     joinLobby(lobby: string): void;
     leaveLobby(): void;
     update(timeStep: number): void;
+    /** Steering and suspension from packets, wheel spin from the rendered speed (spin can't be sent at 20 Hz without aliasing). */
+    private animateRemoteWheels;
+    /** Remote players in the current lobby, nearest first. */
+    getRemotePlayerList(): {
+        uid: string;
+        username: string;
+        distance: number;
+        inVehicle: boolean;
+    }[];
+    /** Put the local player (on foot) next to another player. */
+    teleportToPlayer(uid: string): boolean;
     getLobbyCounts(): {
         [lobby: string]: number;
     };
@@ -96,6 +116,10 @@ export declare class NetworkManager {
     /** Teleported kinematic proxies must stay awake with fresh AABBs/interpolation. */
     private syncRemoteBodyPose;
     private publishPlayer;
+    /** Game time per wall time since the last call, smoothed (1 at full speed). */
+    private updateTimeRatio;
+    /** True when another player holds this seat of one of our vehicles (they sit in it on their screen). */
+    isSeatClaimedRemotely(vehicle: any, seat: VehicleSeat): boolean;
     private getLocalCharacter;
     private publishVehicles;
     private listenRemoteVehicles;

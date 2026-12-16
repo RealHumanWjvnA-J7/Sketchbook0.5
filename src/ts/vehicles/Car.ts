@@ -59,6 +59,8 @@ export class Car extends Vehicle implements IControllable
 
 	private canTiltForwards: boolean = false;
 	private characterWantsToExit: boolean = false;
+	/** Whether the player was already braking when they asked to get out (so we don't release their brake). */
+	private brakeHeldByPlayer: boolean = false;
 
 	constructor(gltf: any, handlingSetup?: any)
 	{
@@ -179,6 +181,8 @@ export class Car extends Vehicle implements IControllable
 			}
 			else
 			{
+				this.characterWantsToExit = false;
+				if (this.actions.brake.isPressed && !this.brakeHeldByPlayer) this.triggerAction('brake', false);
 				this.forceCharacterOut();
 			}
 		}
@@ -334,6 +338,7 @@ export class Car extends Vehicle implements IControllable
 	public resetControls(): void
 	{
 		super.resetControls();
+		this.characterWantsToExit = false;
 		// Analog steering is also written by the AI driver; don't hand it on to the next driver.
 		this.controllerSteering = 0;
 	}
@@ -351,14 +356,16 @@ export class Car extends Vehicle implements IControllable
 		{
 			this.resetFlip();
 		}
+		// A tap is enough: the car brakes to a stop, then the driver gets out. Throttle or reverse cancels.
 		if (this.actions.exitVehicle.justPressed)
 		{
+			this.brakeHeldByPlayer = this.actions.brake.isPressed;
 			this.characterWantsToExit = true;
 		}
-		if (this.actions.exitVehicle.justReleased)
+		if (this.characterWantsToExit && (this.actions.throttle.justPressed || this.actions.reverse.justPressed))
 		{
 			this.characterWantsToExit = false;
-			this.triggerAction('brake', false);
+			if (!this.brakeHeldByPlayer) this.triggerAction('brake', false);
 		}
 		if (this.actions.throttle.justReleased || this.actions.reverse.justReleased)
 		{
