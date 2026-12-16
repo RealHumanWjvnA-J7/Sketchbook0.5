@@ -32,6 +32,8 @@ export class VehicleEntryInstance
 	public targetSeat: VehicleSeat;
 	public entryPoint: THREE.Object3D;
 	public wantsToDrive: boolean = false;
+	/** Set once the door / enter animation has started: from then on the states drive the character and this only carries wantsToDrive. */
+	public started: boolean = false;
 
 	private waypoints: THREE.Vector3[] = [];
 	private waypointIndex: number = 0;
@@ -63,6 +65,7 @@ export class VehicleEntryInstance
 
 	public update(timeStep: number): void
 	{
+		if (this.started) return;
 		if (this.entryPoint === null || this.entryPoint === undefined || this.targetSeat === null || this.targetSeat === undefined) return;
 		const dt = isFinite(timeStep) ? clamp(timeStep, 0, .1) : 0;
 		const goal = new THREE.Vector3(); this.entryPoint.getWorldPosition(goal);
@@ -82,7 +85,7 @@ export class VehicleEntryInstance
 		const canEnter = this.character.charState !== undefined && this.character.charState.canEnterVehicles;
 		if (canEnter && heightOk && distance < this.arrivalRadius)
 		{
-			this.character.enterVehicle(this.targetSeat, this.entryPoint); return;
+			this.begin(); return;
 		}
 
 		this.approachTime += dt;
@@ -110,7 +113,7 @@ export class VehicleEntryInstance
 			this.stallTime = 0;
 			if (canEnter && heightOk && distance < this.lenientArrival)
 			{
-				this.character.enterVehicle(this.targetSeat, this.entryPoint); return;
+				this.begin(); return;
 			}
 			this.stalls++;
 			if (this.stalls >= 6) { this.cancel(); return; }
@@ -161,6 +164,14 @@ export class VehicleEntryInstance
 			this.character.triggerAction('up', true);
 			this.character.vehicleEntryInstance = this;
 		}
+	}
+
+	/** Hand over to the door / enter animations. */
+	private begin(): void
+	{
+		this.started = true;
+		this.character.setArcadeVelocityTarget(0);
+		this.character.enterVehicle(this.targetSeat, this.entryPoint);
 	}
 
 	private replan(feet: THREE.Vector3, goal: THREE.Vector3): void

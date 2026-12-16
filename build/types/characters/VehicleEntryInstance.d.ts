@@ -18,6 +18,8 @@ export declare class VehicleEntryInstance {
     targetSeat: VehicleSeat;
     entryPoint: THREE.Object3D;
     wantsToDrive: boolean;
+    /** Set once the door / enter animation has started: from then on the states drive the character and this only carries wantsToDrive. */
+    started: boolean;
     private waypoints;
     private waypointIndex;
     private plannedGoal;
@@ -38,6 +40,8 @@ export declare class VehicleEntryInstance {
     /** Total walking distance from the character to the door, for choosing between seats. */
     static estimatePathLength(character: Character, entryPoint: THREE.Object3D, targetBody: CANNON.Body): number;
     update(timeStep: number): void;
+    /** Hand over to the door / enter animations. */
+    private begin;
     private replan;
     private cancel;
 }

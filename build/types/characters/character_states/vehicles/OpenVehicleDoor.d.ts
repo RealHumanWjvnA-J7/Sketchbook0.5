@@ -11,6 +11,10 @@ export declare class OpenVehicleDoor extends CharacterStateBase {
     private startRotation;
     private endRotation;
     private factorSimluator;
+    /** A movement key pressed during the door animation (not one held since before) backs out. */
+    private cancelRequested;
+    private heldSinceBefore;
     constructor(character: Character, seat: VehicleSeat, entryPoint: THREE.Object3D);
+    onInputChange(): void;
     update(timeStep: number): void;
 }

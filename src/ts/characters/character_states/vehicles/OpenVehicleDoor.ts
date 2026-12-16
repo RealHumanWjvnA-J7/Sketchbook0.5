@@ -11,6 +11,8 @@ import { EnteringVehicle } from './EnteringVehicle';
 import * as Utils from '../../../core/FunctionLibrary';
 import { SpringSimulator } from '../../../physics/spring_simulation/SpringSimulator';
 
+const DIRECTIONS = ['up', 'down', 'left', 'right'];
+
 export class OpenVehicleDoor extends CharacterStateBase
 {
 	private seat: VehicleSeat;
@@ -23,6 +25,9 @@ export class OpenVehicleDoor extends CharacterStateBase
 	private endRotation: THREE.Quaternion = new THREE.Quaternion();
 
 	private factorSimluator: SpringSimulator;
+	/** A movement key pressed during the door animation (not one held since before) backs out. */
+	private cancelRequested: boolean = false;
+	private heldSinceBefore: { [action: string]: boolean } = {};
 
 	constructor(character: Character, seat: VehicleSeat, entryPoint: THREE.Object3D)
 	{
@@ -58,6 +63,26 @@ export class OpenVehicleDoor extends CharacterStateBase
 
 		this.factorSimluator = new SpringSimulator(60, 10, 0.5);
 		this.factorSimluator.target = 1;
+
+		// Keys still held from walking up to the car (and their keyboard auto-repeat) don't count.
+		const input = this.character.world?.inputManager;
+		for (const action of DIRECTIONS)
+		{
+			const binding = this.character.actions[action];
+			this.heldSinceBefore[action] = binding !== undefined && input !== undefined
+				&& binding.eventCodes.some((code) => input.isKeyboardPressed(code));
+		}
+	}
+
+	public onInputChange(): void
+	{
+		for (const action of DIRECTIONS)
+		{
+			const binding = this.character.actions[action];
+			if (binding === undefined) continue;
+			if (binding.justReleased) this.heldSinceBefore[action] = false;
+			if (binding.justPressed && !this.heldSinceBefore[action]) this.cancelRequested = true;
+		}
 	}
 
 	public update(timeStep: number): void
@@ -72,7 +97,7 @@ export class OpenVehicleDoor extends CharacterStateBase
 
 		if (this.animationEnded(timeStep))
 		{
-			if (this.anyDirection())
+			if (this.cancelRequested)
 			{
 				this.character.vehicleEntryInstance = null;
 				this.character.world.graphicsWorld.attach(this.character);
