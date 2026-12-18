@@ -233,15 +233,15 @@ export class Helicopter extends Vehicle implements IControllable, IWorldEntity
 			},
 			{
 				keys: ['V'],
-				desc: 'View select'
+				desc: 'Change camera'
 			},
 			{
 				keys: ['F'],
-				desc: 'Exit vehicle'
+				desc: 'Get out'
 			},
 			{
 				keys: ['Shift', '+', 'R'],
-				desc: 'Respawn'
+				desc: 'Restart the map'
 			},
 			{
 				keys: ['Shift', '+', 'C'],

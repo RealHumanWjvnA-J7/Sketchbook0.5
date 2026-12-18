@@ -22,6 +22,8 @@ export class LoadingManager
 		this.world.setTimeScale(0);
 		UIManager.setUserInterfaceVisible(false);
 		UIManager.setLoadingScreenVisible(true);
+		const fill = document.getElementById('loading-bar-fill');
+		if (fill !== null) fill.style.width = '0%';
 	}
 
 	public loadGLTF(path: string, onLoadingFinished: (gltf: any) => void): void
@@ -39,6 +41,7 @@ export class LoadingManager
 			if ( xhr.lengthComputable )
 			{
 				trackerEntry.progress = xhr.loaded / xhr.total;
+				this.showProgress();
 			}
 		},
 		(error)  =>
@@ -53,6 +56,16 @@ export class LoadingManager
 		this.loadingTracker.push(entry);
 
 		return entry;
+	}
+
+	/** Fill the loading bar and name the percentage. */
+	private showProgress(): void
+	{
+		const percent = Math.max(0, Math.min(100, Math.round(this.getLoadingPercentage())));
+		const fill = document.getElementById('loading-bar-fill');
+		if (fill !== null) fill.style.width = percent + '%';
+		const text = document.getElementById('loading-text');
+		if (text !== null) text.textContent = 'Loading the world ' + percent + '%';
 	}
 
 	public doneLoading(trackerEntry: LoadingTrackerEntry): void

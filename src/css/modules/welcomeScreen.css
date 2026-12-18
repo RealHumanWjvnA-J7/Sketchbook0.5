@@ -1,17 +1,20 @@
-/* Welcome screen / dialogs — flat monochrome */
+/* Map introduction and other pop-ups (sweetalert2), flat and left-aligned like the menu. */
 
 .swal2-container {
 	text-shadow: none !important;
-	background: rgba(0, 0, 0, 0.82) !important;
+	background: rgba(0, 0, 0, 0.6) !important;
 }
 
 .swal2-popup {
+	width: min(480px, calc(100vw - 32px)) !important;
+	padding: 28px 30px 26px !important;
 	background: #000 !important;
 	color: #fff !important;
-	border: 1px solid #444 !important;
+	border: 1px solid var(--kerb) !important;
 	border-radius: 0 !important;
 	box-shadow: none !important;
-	font-family: 'Solway', serif;
+	font-family: var(--font);
+	text-align: left;
 }
 
 .swal2-popup * {
@@ -20,73 +23,80 @@
 	border-radius: 0 !important;
 }
 
+.swal2-header {
+	align-items: flex-start !important;
+	padding: 0 !important;
+}
+
 .swal2-title {
+	margin: 0 0 12px !important;
+	padding: 0 !important;
 	color: #fff !important;
-	font-family: 'Alfa Slab One', cursive;
-	font-weight: 400;
+	font: 800 32px/1.1 var(--font) !important;
+	text-align: left !important;
 }
 
 .swal2-html-container,
 .swal2-content {
-	color: #d4d4d4 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	color: var(--concrete) !important;
+	font-size: 16px !important;
+	line-height: 1.5 !important;
+	text-align: left !important;
 }
 
 .swal2-html-container small,
 .swal2-content small,
 .swal2-html-container b,
 .swal2-content b,
-.swal2-html-container b,
 .swal2-html-container i {
 	color: #fff !important;
 }
 
+.swal2-actions {
+	justify-content: flex-start !important;
+	margin: 22px 0 0 !important;
+	padding: 0 !important;
+}
+
 .swal2-confirm {
 	display: inline-block;
+	min-width: 140px;
+	padding: 11px 28px 8px;
 	background: #fff !important;
-	border: 1px solid #fff !important;
-	padding: 12px 28px;
+	border: 0 !important;
 	color: #000 !important;
 	outline: none;
 	border-radius: 0 !important;
-	font-family: 'Solway', serif;
-	font-weight: 700;
-	font-size: 18px;
+	font: 800 18px var(--font);
 	cursor: pointer;
-	margin: 0 0 4px 0;
+	margin: 0;
 	box-shadow: none !important;
 }
 
 .swal2-confirm:hover {
-	background: #d4d4d4 !important;
-	border-color: #d4d4d4 !important;
-	color: #000 !important;
+	background: #d9d9d9 !important;
+}
+
+.swal2-confirm:focus {
+	outline: 2px solid #fff !important;
+	outline-offset: 3px;
 }
 
 .swal2-confirm:active {
-	margin: 0 0 4px 0;
-	box-shadow: none !important;
 	transform: none !important;
 }
 
 div.swal2-footer {
-	justify-content: space-evenly;
-	border-top: 1px solid #333 !important;
-	color: #bbb !important;
+	justify-content: flex-start;
+	margin: 20px 0 0;
+	padding: 14px 0 0;
+	border-top: 1px solid var(--kerb) !important;
+	color: var(--concrete) !important;
 }
 
 div.swal2-footer a {
 	color: #fff !important;
-	text-decoration: none;
-	margin: 0 10px;
-}
-
-.button {
-	opacity: 0;
-	background: #000;
-	padding: 12px 15px 12px 15px;
-	font-family: "Cutive Mono", monospace;
-	font-size: 1.2rem;
-	border: 1px solid #333;
-	color: #fff;
-	cursor: pointer;
+	text-underline-offset: 3px;
 }

@@ -1,4 +1,4 @@
-/* Loading screen */
+/* Loading screen: wordmark, a progress bar, and how far along it is. */
 
 #loading-screen {
 	position: absolute;
@@ -9,32 +9,37 @@
 	justify-content: center;
 	align-items: center;
 	flex-direction: column;
-	text-align: center;
 	height: 100%;
 	width: 100%;
 	background: #000;
 	color: #fff;
 }
 
-#loader {
-	display: flex;
-	-webkit-box-align: center;
-	align-items: center;
-	-webkit-box-pack: center;
-	justify-content: center;
+#main-title {
+	margin: 0 0 26px;
+	color: #fff;
+	font-size: 64px;
+	line-height: 1;
 }
 
-#main-title {
-	margin-bottom: 0;
-	color: #fff;
+.loading-bar {
+	width: min(320px, 70vw);
+	height: 4px;
+	background: var(--tarmac);
+}
+
+#loading-bar-fill {
+	width: 0;
+	height: 100%;
+	background: #fff;
+	transition: width 0.2s linear;
 }
 
 #loading-text {
-	margin-top: 10px;
-	letter-spacing: 0.15em;
-	text-transform: uppercase;
-	font-size: 13px;
-	color: #bbb;
+	margin-top: 14px;
+	font: 600 14px var(--font);
+	color: var(--concrete);
+	font-variant-numeric: tabular-nums;
 }
 
 #loading-screen-background {
@@ -43,20 +48,8 @@
 	height: 100%;
 	width: 100%;
 	background: #000;
-	background-image: none;
 }
 
-.sb-spinner {
-	width: 34px;
-	height: 34px;
-	margin: 22px auto 8px;
-	border: 1px solid #333;
-	border-top: 1px solid #fff;
-	animation: sb-spinner-pulse 1s linear infinite;
-}
-
-@keyframes sb-spinner-pulse {
-	0% { opacity: 0.25; }
-	50% { opacity: 1; }
-	100% { opacity: 0.25; }
+@media (prefers-reduced-motion: reduce) {
+	#loading-bar-fill { transition: none; }
 }

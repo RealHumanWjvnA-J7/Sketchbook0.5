@@ -10,7 +10,7 @@ export class InfoStack implements IWorldEntity
 
 	public messages: InfoStackMessage[] = [];
 	public entranceAnimation: string = 'animate__slideInLeft';
-	public exitAnimation: string = 'animate__backOutDown';
+	public exitAnimation: string = 'animate__fadeOut';
 
 	public messageDuration: number = 3;
 

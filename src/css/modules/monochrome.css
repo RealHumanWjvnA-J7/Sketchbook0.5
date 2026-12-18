@@ -32,10 +32,10 @@
 .swal2-popup input,
 .swal2-popup textarea,
 .swal2-popup select,
-.swal2-popup button {
+.swal2-popup button:not(.swal2-confirm) {
 	color: #fff !important;
 	background-color: #000 !important;
-	border-color: #555 !important;
+	border-color: var(--kerb) !important;
 	outline-color: #fff !important;
 	accent-color: #fff;
 }

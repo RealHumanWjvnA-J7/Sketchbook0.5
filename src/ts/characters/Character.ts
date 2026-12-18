@@ -482,11 +482,11 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		this.world.updateControls([
 			{
 				keys: ['W', 'A', 'S', 'D'],
-				desc: 'Movement'
+				desc: 'Walk'
 			},
 			{
 				keys: ['Shift'],
-				desc: 'Sprint'
+				desc: 'Run'
 			},
 			{
 				keys: ['Space'],
@@ -494,11 +494,11 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			},
 			{
 				keys: ['F', 'or', 'G'],
-				desc: 'Enter vehicle'
+				desc: 'Get in a vehicle'
 			},
 			{
 				keys: ['Shift', '+', 'R'],
-				desc: 'Respawn'
+				desc: 'Restart the map'
 			},
 			{
 				keys: ['Shift', '+', 'C'],

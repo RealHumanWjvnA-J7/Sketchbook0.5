@@ -36,16 +36,16 @@ Firebase web config is bundled. Players only type a User Name. No passwords, no 
 
 ## Main menu
 
-Starts when the world finishes loading.
+Opens when the world finishes loading, as a column on the left with the world visible beside it (redrawn a few times a second while the menu is open).
 
-- **Play**
-  - Play Singleplayer
-  - Play Multiplayer → 10 lobbies (`Lobby1`–`Lobby10`) with live player counts
-- **Settings** — current game settings, chat, voice, UI transparency
-- **Account Settings** — User Name only
-- **Admin** — appears for User Name `RealHumanName` (client-side only in guest mode)
+- **Play** (solo; becomes **Resume** once you're playing)
+- **Play online**: 10 lobbies (`Lobby1` to `Lobby10`, shown as "Lobby 1"...) with live player counts. Online, this is replaced by **Players** and **Leave Lobby N**.
+- **Maps**: every map grouped as Explore / Stunts / Races with a one-line note (`src/ts/ui/MapInfo.ts`). Races are greyed out while online.
+- **Settings**: tabs for Graphics, Controls, Online and Advanced. Every row shows its value; switches say On/Off.
+- **Your name**: the name other players see.
+- **Admin**: appears for User Name `RealHumanName` (client-side only in guest mode)
 
-`H` hides menus + controls. `Shift + H` opens the main menu again. Frames/HUD stay visible.
+`Esc` opens the menu in game, goes back one screen, and closes it from the main screen (with pointer lock on, the first `Esc` only releases the mouse). `Shift + H` also opens it. `H` hides the side panels, notifications and key hints; HUD and chat stay.
 
 ## Scenarios
 
@@ -67,7 +67,7 @@ Frame deltas are finite + clamped; Cannon accumulators, vectors, quaternions, re
 
 ## Collision
 
-Player ↔ vehicle collision is on by default. Turn it off in **Settings → Player / Vehicle Collisions** (also in the main Settings menu). World/ramp collision stays on either way.
+Player ↔ vehicle collision is on by default. Turn it off in **Settings → Advanced → Characters bump into vehicles**. World/ramp collision stays on either way.
 
 Cars use a 14-vertex convex hull plus rounded corner spheres instead of the flat chassis boxes. Trucks use the supplied per-bed, per-cab, per-wall, per-front, per-tailgate boxes plus rounded sphere collision. Vans, coupes, hatchbacks, and off-road vehicles use the collision supplied in their GLB. Helicopters and airplanes keep their original collision shapes.
 
@@ -107,25 +107,26 @@ Remote sync is client-side + render-local. Collision proxies and poses are synch
   - Free Roam (Aviation)
   - Harbor Island
   - Wildwood
-- 3 spawned vehicles per player. `B`, **Spawn → Spawn car**, **Spawn truck**, **Spawn van**, **Spawn coupe**, **Spawn hatchback**, or **Spawn offroad** works, then stops at 3.
+- 3 spawned vehicles per player. `B` or **Sandbox → Spawn a vehicle** (car, truck, van, coupe, hatchback, off-road) works, then stops at 3.
 - Lobbies are backed by Firebase Realtime Database presence.
 - Remote players use the real `boxman.glb` model, synced position/rotation, current animations, in-vehicle state and a name tag; poses are interpolated from 20 Hz snapshots (see *Multiplayer model* below).
 - Main menu → **Players**: who is in the lobby, how far away, on foot or driving, and **Go to** (teleport next to them).
 - Vehicle pose sync; remote cars, trucks, vans, coupes, hatchbacks, off-road vehicles, planes, helicopters render with real models + synced wheels.
 - All car-based vehicles can be claimed/entered. Empty shared cars retain the ownership-transfer flow for a driver; **multiseat** remote claims reserve individual free seats in place. One driver can share a car with any available passengers; claims are per seat rather than per vehicle, no occupied seat is overwritten, no duplicate is created, and seats are released on exit / disconnect. Only the driver receives vehicle controls.
 - Remote collision proxies follow synced poses and use **Player / Vehicle Collisions**. Kinematic proxies stay awake with fresh AABBs/interpolated poses and explicit Characters/Vehicles shape filters, so collisions keep working after the remote body moves.
-- Text chat: Global + Proximity.
+- Text chat (Everyone / Nearby tabs), bottom left, only while in a lobby. `Enter` starts typing, `Enter` sends and returns to the game, `Esc` leaves the box, `T` hides it.
 - Voice: WebRTC mesh with Firebase signaling. Proximity/Full mode in Settings. **Push-to-talk** + in-game toggle. Microphone permission required.
 
 ## UI
 
 Black / white / greyscale only. No shadows, bevels, gradients, or rounded corners.
 
-**UI Transparency**: 0% default (opaque), up to 75%.
-
-Race HUD starts at 50% transparent and drops to 25% opacity at the 75% setting.
-
-Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greyscale graph.
+- Type: **Overpass** (from US road-sign lettering) for everything, **Alfa Slab One** only for the Sketchbook wordmark. Sentence case, no tracked capitals, no monospace.
+- Colours are CSS variables in `src/css/modules/base.css`: `--ink` #000, `--paper` #fff, `--concrete` #a6a6a6 (secondary text), `--kerb` #4d4d4d (lines), `--tarmac` #1f1f1f (hover fill).
+- Selection is a white bar (main menu) or a white left edge (lists); keys and controller buttons are drawn as `kbd` keycaps.
+- In game: notifications top left, race HUD top centre, **Sandbox** panel top right (folded to its header until opened; remembers its state), key hints for the current vehicle/character bottom right (from `World.updateControls`; **Settings → Graphics → Key hints** turns them off), chat bottom left when online.
+- **See-through panels** (Settings → Graphics): 0% default (opaque), up to 75%. The race HUD starts at 25% transparent.
+- Frame counter replaced vendored `Stats`: FPS, frame time, optional memory, greyscale graph.
 
 ## Player texture
 
@@ -174,14 +175,16 @@ D-pad or left stick moves between buttons; **A** activates; **B** goes back; **Y
 | `F` | Exit vehicle (a tap is enough; a rolling car brakes to a stop first; throttle cancels) |
 | `V` | Car camera / first-person toggle |
 | `R` | Reset flipped vehicle upright |
-| `T` | Show / hide chat |
+| `T` | Show / hide chat (online) |
+| `Enter` | Type in chat (online) |
+| `Esc` | Menu: open, back one screen, close |
 | `B` | Car / truck / van / coupe / hatchback / off-road spawner |
 | `Shift + C` | Free camera |
 | `Shift + R` | Restart scenario / race |
-| `H` | Hide menus |
+| `H` | Hide side panels and key hints |
 | `Shift + H` | Main menu |
 
-No scroll-to-change-time. Time Scale is in Settings.
+No scroll-to-change-time. Sun height and direction, the day/night cycle and game speed are in **Sandbox → Time of day**.
 
 **Object + shadow LOD are per-client and centered on the local player**, not on a shared camera or another client's location. LOD uses transformed geometry bounding spheres + hysteresis, restores original visibility/shadows when disabled or back in range, and continues when game time scale is zero. In a menu scene with no player, camera LOD is a fallback.
 
@@ -226,7 +229,7 @@ This fork is a heavily extended Sketchbook 0.5. The game in `index.html` loads `
 - `src/ts/net/NetworkManager.ts` — all multiplayer (below). `VoiceChat.ts` — WebRTC mesh voice with proximity gain.
 - `src/ts/game/LODManager.ts` — per-client object/shadow LOD centered on the **local player** (not camera), geometry bounding-sphere distances, hysteresis, original-state restore.
 - `src/ts/game/RaceManager.ts` — checkpoint discovery from scenario AI paths, laps/standings/HUD. `CarSpawner.ts` — `B`/GUI spawner with ground-snapped placement, blocked-placement feedback, per-player cap of 3 in multiplayer.
-- `src/ts/ui/MenuManager.ts` — main menu, settings (Display/Controls/World/Chat/Voice/Debug), chat panel, admin. `src/ts/core/SketchbookGUI.ts` — right-panel GUI; persists scalar settings to `localStorage` key `sketchbook.gui.settings`.
+- `src/ts/ui/MenuManager.ts` — main menu column, maps, lobbies, settings tabs (Graphics/Controls/Online/Advanced, defined in `buildSettings`), controller test, chat panel, admin; Esc/Enter handling. `GamepadManager` relies on its `screen` names, a button labelled exactly "Back", and `.primary` items. `src/ts/ui/MapInfo.ts` — map display names + notes. `src/ts/core/SketchbookGUI.ts` — the Sandbox panel; persists scalar settings to `localStorage` key `sketchbook.gui.settings`, including the Settings-menu values registered with `gui.persist()` in `World.createParamsGUI`.
 - `src/ts/characters/PlayerTexture.ts` — applies `build/assets/texture.png` to every `boxman` material (local/AI/remote), `flipY=false`, sRGB, white tint.
 - `src/ts/physics/colliders/` — Box/Trimesh colliders. Trimeshes are world-space, chunked (≤48 m / ≤256 tris) and centered per chunk for broadphase cost; `src/lib/cannon/cannon.js` is a locally patched Cannon fork (Uint32 trimesh indices, octree query pruning, collision-matrix reset optimization, quaternion normalization/clamping fixes). Do not replace it with stock cannon.js casually.
 - `build/assets/world.glb` — the whole map (original areas + Harbor Island + Container Port + Wildwood). Scenes: races, stunts, default/aviation free roam, `harbor_free`, `harbor_race`, `port_free`, `wild_free`, `wild_race`.
@@ -253,7 +256,7 @@ No Firebase Auth/Firestore. Identity is a guest uid + username in `localStorage`
 - `vehicles/{ownerUid}/{key}` — pose + quaternion, velocity, `vehicleModel`, compact wheels `w` (`[x, y, z, steer, radius]` per wheel; spin is recomputed by the receiver from speed), `occupiedSeats` + `occupants`, `t`. Keys (`car0`, `car1`, …) are stable per vehicle. A scenario car you drove stays published (and `claimedBy` you) after you get out, so passengers and other players keep seeing it.
 - Sending: 20 Hz, and only when something changed beyond a small tolerance; otherwise one heartbeat per second. A player standing still costs 1 write/s.
 - Receiving (`src/ts/net/SnapshotBuffer.ts`): snapshot interpolation. Each receiver learns the sender's clock offset (sliding minimum of arrival − `t`), renders remote players and cars one send interval plus a measured jitter margin in the past (typically 100–200 ms), and interpolates with Catmull-Rom/Hermite curves and quaternion slerp. A playback clock drifts toward its target instead of jumping, short gaps are bridged by up to 0.3 s of extrapolation, a pause after "at rest" is held rather than smeared, and jumps over 25 m (respawn, teleport) snap. In a synthetic test against the old 60 Hz snap-and-extrapolate code, frame-to-frame speed stutter dropped from 11.8 → 0.19 (good link) and 17.0 → 0.26 (typical Wi-Fi), with a third of the writes.
-- Remote players have name tags (fade out past 60–90 m; **Settings → Multiplayer → Player Name Tags**). Main menu → **Players** lists everyone in the lobby with distance, status and a **Go to** button (moves you next to them; on foot only), and **Leave** returns you to single player.
+- Remote players have name tags (fade out past 60–90 m; **Settings → Online → Name tags**). Main menu → **Players** lists everyone in the lobby with distance, status and a **Go to** button (moves you next to them; on foot only), and **Leave** returns you to single player.
 - Local testing: `?rtdbEmulator=127.0.0.1:9000` (only honoured when the page itself is on `localhost`) points the game at a Firebase Realtime Database emulator.
 - `vehicleSeats/{ownerUid}/{vehicleKey}/{seatName}` — **server-arbitrated seat registry**: claims/releases are RTDB transactions (exactly one holder wins), with `onDisconnect().remove()`. Passenger claims enter directly after winning; driver claims transfer the vehicle and the claimant acks (`driverReceived`) before the owner removes its copy. Releases happen on exit, scenario launch, lobby leave, and disconnect.
 - `vehicleRequests/{uid}` / `vehicleTransfers/{uid}` — legacy/owner-mediated request and transfer queues (driver transfer, owner-initiated seat grants).
@@ -266,7 +269,7 @@ Scenario restriction in multiplayer: `stunt_2`, `stunt_1`, `default`, `default00
 
 - GUI settings persist in `localStorage` (`sketchbook.gui.settings`) and are restored on load — a saved `Player_Vehicle_Collisions=false` makes multiplayer car collisions look broken even though defaults are on. Check there first when collision reports come in.
 - `Controller_Camera_Sensitivity` defaults to 6 (controller-only, independent of mouse sensitivity). Low Power Mode snapshots/restores render distance, shadow map size, solver iterations, and substeps; first-run low-power auto-detection applies to Chromebooks/weak GPUs (`?quality=low|high` URL param overrides).
-- `H` hides menus only (frames/HUD/chat stay), `Shift+H` reopens the main menu, `T` toggles chat, `R` resets a flipped car, `B` spawner, `F` enter/exit, `G` passenger entry, `X` seat switch, `V` first-person, `Shift+C` free camera, `Shift+R` restart scenario.
+- `Esc` opens / backs out of the menu, `H` hides the side panels only (frames/HUD/chat stay), `Shift+H` reopens the main menu, `T` toggles chat, `R` resets a flipped car, `B` spawner, `F` enter/exit, `G` passenger entry, `X` seat switch, `V` first-person, `Shift+C` free camera, `Shift+R` restart scenario.
 
 ### Known limitations (honest list)
 

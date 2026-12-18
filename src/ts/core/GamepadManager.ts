@@ -131,7 +131,7 @@ export class GamepadManager
 				const gamepad = event.gamepad as Gamepad;
 				console.info('Controller disconnected: ' + (gamepad.id || 'gamepad'));
 				if (gamepad.index === this.activePadIndex) this.clearPad();
-				if (this.setupStep >= 0) this.cancelSetup('Controller disconnected — setup cancelled.');
+				if (this.setupStep >= 0) this.cancelSetup('The controller disconnected, so the setup stopped.');
 				this.announce('Controller disconnected. Keyboard / mouse remain active.');
 			});
 		}
@@ -791,7 +791,7 @@ export class GamepadManager
 		this.setupStep = -1;
 		this.setupWaitRelease = null;
 		this.previous = {};
-		if (pad === null) { this.setupMessage = 'Controller lost — nothing saved.'; this.emitSetup(); return; }
+		if (pad === null) { this.setupMessage = 'The controller disconnected. Nothing was saved.'; this.emitSetup(); return; }
 
 		const layout = automaticLayout(pad);
 		layout.name = 'Custom (recorded in Settings)';
@@ -808,7 +808,7 @@ export class GamepadManager
 		this.layout = count > 0 ? layout : automaticLayout(pad);
 		this.armedAxes = {};
 		this.setupDone = count > 0;
-		this.setupMessage = count > 0 ? 'Saved ' + count + ' controls for this controller. Try it out below.' : 'Nothing recorded — automatic layout kept.';
+		this.setupMessage = count > 0 ? 'Saved ' + count + ' controls for this controller. Try it out below.' : 'Nothing was recorded, so the automatic layout stays.';
 		this.emitSetup();
 	}
 

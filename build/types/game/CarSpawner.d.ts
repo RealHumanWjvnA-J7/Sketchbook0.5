@@ -32,6 +32,8 @@ export declare class CarSpawner implements IUpdatable {
     private finishPlacement;
     private onMouseMove;
     private setHint;
+    /** "Truck  Aim with the mouse  [Click] Place  [Esc] Cancel" (only fixed strings, no user text). */
+    private hintHTML;
     private snapToGround;
     private isBlockedByVehicle;
     private updateOutline;

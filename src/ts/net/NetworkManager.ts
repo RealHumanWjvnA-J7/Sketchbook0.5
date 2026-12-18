@@ -232,7 +232,7 @@ export class NetworkManager
 
 		if (!firebaseConfigured())
 		{
-			this.notice('Firebase web config is missing in this build.');
+			this.notice('Online play isn\'t set up in this build. Solo play still works.');
 			this.installScenarioRestriction();
 			return;
 		}
@@ -251,7 +251,7 @@ export class NetworkManager
 		catch (error)
 		{
 			console.error('Firebase init failed', error);
-			this.notice('Firebase failed to initialize. Singleplayer still works.');
+			this.notice('Online play couldn\'t start. Solo play still works.');
 			this.installScenarioRestriction();
 			return;
 		}
@@ -268,7 +268,7 @@ export class NetworkManager
 	public setUserName(name: string): Promise<void>
 	{
 		const clean = name.trim();
-		if (!this.validateUserName(clean)) return Promise.reject(new Error('User Name must be 3–24 characters: letters, numbers, _, . or -'));
+		if (!this.validateUserName(clean)) return Promise.reject(new Error('Use 3 to 24 letters, numbers, dots, dashes or underscores.'));
 
 		this.username = clean;
 		this.isAdmin = clean.toLowerCase() === 'realhumanname';
@@ -382,7 +382,7 @@ export class NetworkManager
 
 	public joinLobby(lobby: string): void
 	{
-		if (!this.enabled || !this.isSignedIn()) { this.notice('Set a User Name first'); return; }
+		if (!this.enabled || !this.isSignedIn()) { this.notice('Choose a name first.'); return; }
 		if (LOBBY_NAMES.indexOf(lobby) === -1) return;
 
 		this.leaveLobby();
@@ -441,7 +441,7 @@ export class NetworkManager
 		this.voice.setMode(this.world.params?.Voice_Mode === 1 ? 'full' : 'proximity');
 		if (this.world.params?.Voice_Enabled === true) this.voice.start();
 		else this.voice.stop();
-		this.notice('Joined ' + lobby + '.');
+		this.notice('Joined ' + lobby.replace(/^Lobby(\d+)$/, 'Lobby $1') + '.');
 	}
 
 	public leaveLobby(): void
@@ -1571,7 +1571,7 @@ export class NetworkManager
 				remoteKey: candidate.key,
 				at: Date.now(),
 			});
-			this.notice('Requesting ' + candidate.key + '...');
+			this.notice('Getting in...');
 			return true;
 		}
 
@@ -1604,7 +1604,7 @@ export class NetworkManager
 					requestedSeatType: candidate.seatType,
 					at: Date.now(),
 				});
-				this.notice('Requesting ' + candidate.key + '...');
+				this.notice('Getting in...');
 				return;
 			}
 
@@ -1817,7 +1817,7 @@ export class NetworkManager
 		{
 			if (scope.inMultiplayer && MULTIPLAYER_SCENARIOS.indexOf(scenarioID) === -1)
 			{
-				scope.notice('Scenario is restricted in multiplayer.');
+				scope.notice('That map is solo only. Leave the lobby to play it.');
 				return;
 			}
 			// Leaving the scenario vacates any server-registered remote seat.

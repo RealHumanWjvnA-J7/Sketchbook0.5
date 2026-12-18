@@ -10,7 +10,7 @@ export declare class Scenario {
     descriptionContent: string;
     private rootNode;
     private spawnPoints;
-    private invisible;
+    invisible: boolean;
     private initialCameraAngle;
     constructor(root: THREE.Object3D, world: World);
     createLaunchLink(): void;

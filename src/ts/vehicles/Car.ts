@@ -392,11 +392,11 @@ export class Car extends Vehicle implements IControllable
 		this.world.updateControls([
 			{
 				keys: ['W', 'S'],
-				desc: 'Accelerate, Brake / Reverse'
+				desc: 'Drive, brake and reverse'
 			},
 			{
 				keys: ['A', 'D'],
-				desc: 'Steering'
+				desc: 'Steer'
 			},
 			{
 				keys: ['Space'],
@@ -404,19 +404,19 @@ export class Car extends Vehicle implements IControllable
 			},
 			{
 				keys: ['V'],
-				desc: 'View select'
+				desc: 'Change camera'
 			},
 			{
 				keys: ['R'],
-				desc: 'Reset flip'
+				desc: 'Flip upright'
 			},
 			{
 				keys: ['F'],
-				desc: 'Exit vehicle'
+				desc: 'Get out'
 			},
 			{
 				keys: ['Shift', '+', 'R'],
-				desc: 'Respawn'
+				desc: 'Restart the map'
 			},
 			{
 				keys: ['Shift', '+', 'C'],

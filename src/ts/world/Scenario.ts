@@ -1,4 +1,5 @@
 import { ISpawnPoint } from '../interfaces/ISpawnPoint';
+import { mapName } from '../ui/MapInfo';
 import { VehicleSpawnPoint } from './VehicleSpawnPoint';
 import { CharacterSpawnPoint } from './CharacterSpawnPoint';
 import { World } from '../world/World';
@@ -16,7 +17,7 @@ export class Scenario
 	
 	private rootNode: THREE.Object3D;
 	private spawnPoints: ISpawnPoint[] = [];
-	private invisible: boolean = false;
+	public invisible: boolean = false;
 	private initialCameraAngle: number = 0;
 
 	constructor(root: THREE.Object3D, world: World)
@@ -100,7 +101,7 @@ export class Scenario
 		{
 			this.world.launchScenario(this.id);
 		};
-		this.world.scenarioGUIFolder.add(this.world.params, this.name);
+		this.world.scenarioGUIFolder.add(this.world.params, this.name).name(mapName(this.id, this.name));
 	}
 
 	public launch(loadingManager: LoadingManager, world: World): void

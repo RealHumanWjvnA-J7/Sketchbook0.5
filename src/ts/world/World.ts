@@ -110,6 +110,10 @@ export class World
 	public menuVisible: boolean = true;
 
 	private lastScenarioID: string;
+	private menuRenderAt: number = 0;
+
+	/** Id of the map that was launched last (undefined before the first one). */
+	public get currentScenarioID(): string { return this.lastScenarioID; }
 	private dayNightPhase: number = 0;
 	private frameChannel: MessageChannel = null;
 	private shadowLastUpdate: number = 0;
@@ -579,11 +583,17 @@ export class World
 		this.stats.end();
 		this.stats.begin();
 
-		// Main menu covers the game; don't render the world behind it.
+		// The menu sits beside the world: redraw it a few times a second (enough to preview
+		// graphics settings) instead of every frame.
 		if (this.menuManager !== undefined && this.menuManager.visible)
 		{
-			this.renderDelta = this.clock.getDelta();
-			return;
+			const now = performance.now();
+			if (now - this.menuRenderAt < 200)
+			{
+				this.renderDelta = this.clock.getDelta();
+				return;
+			}
+			this.menuRenderAt = now;
 		}
 
 		// Actual rendering with FXAA / Bloom switches
@@ -861,27 +871,60 @@ export class World
 
 		const consoleEl = document.getElementById('console');
 		if (consoleEl !== null) consoleEl.style.display = visible ? 'flex' : 'none';
+
+		document.body.classList.toggle('panels-hidden', !visible);
 	}
 
-	public updateControls(controls: any): void
+	/** Key hints in the bottom-right corner for whatever the player controls right now. */
+	public updateControls(controls: { keys: string[], desc: string }[]): void
 	{
-		// Controls UI removed. Keep the API so vehicles/characters can still call it.
-		void controls;
+		let element = document.getElementById('control-hints');
+		if (element === null)
+		{
+			element = document.createElement('div');
+			element.id = 'control-hints';
+			element.className = 'control-hints';
+			element.setAttribute('aria-label', 'Controls');
+			document.body.appendChild(element);
+		}
+		element.innerHTML = '';
+		for (const control of controls || [])
+		{
+			const keys = document.createElement('span');
+			keys.className = 'control-hint-keys';
+			for (const key of control.keys)
+			{
+				const part = document.createElement(key === 'or' || key === '+' ? 'span' : 'kbd');
+				if (key === 'or' || key === '+') part.className = 'control-hint-join';
+				part.textContent = key;
+				keys.appendChild(part);
+			}
+			const desc = document.createElement('span');
+			desc.className = 'control-hint-desc';
+			desc.textContent = control.desc;
+			element.appendChild(keys);
+			element.appendChild(desc);
+		}
+		this.applyControlHints();
+	}
+
+	public applyControlHints(): void
+	{
+		document.body.classList.toggle('hints-off', this.params !== undefined && this.params.Show_Control_Hints === false);
 	}
 
 	private generateHTML(): void
 	{
 		// Fonts
-		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&display=swap" rel="stylesheet">');
-		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Solway:wght@400;500;700&display=swap" rel="stylesheet">');
-		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&display=swap" rel="stylesheet">');
+		// Alfa Slab One for the wordmark only; Overpass (from road-sign lettering) for everything else.
+		$('head').append('<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">');
 
 		// Loader
 		$(`	<div id="loading-screen">
 				<div id="loading-screen-background"></div>
 				<h1 id="main-title" class="sb-font">Sketchbook</h1>
-				<div class="sb-spinner" aria-hidden="true"></div>
-				<div id="loading-text">Loading...</div>
+				<div class="loading-bar" aria-hidden="true"><div id="loading-bar-fill"></div></div>
+				<div id="loading-text">Loading the world</div>
 			</div>
 		`).appendTo('body');
 
@@ -942,6 +985,7 @@ export class World
 			Voice_Proximity_Radius: 35,
 			Voice_Volume: 0.8,
 			Debug_FPS: false,
+			Show_Control_Hints: true,
 			Sun_Elevation: 50,
 			Sun_Rotation: 145,
 		};
@@ -952,113 +996,48 @@ export class World
 		// First run (nothing saved yet): start Chromebooks / weak GPUs in low-power mode
 		if (!('Low_Power_Mode' in gui.savedSettings)) this.params.Low_Power_Mode = this.detectLowPowerDevice();
 
-		// Scenario
-		this.scenarioGUIFolder = gui.addFolder('Scenarios');
+		// The Sandbox panel keeps the quick toys: maps, spawning and time of day.
+		// Everything else lives in the main menu's Settings and is saved through gui.persist().
+		this.scenarioGUIFolder = gui.addFolder('Maps');
 		this.scenarioGUIFolder.open();
 
-		// Spawn
-		let spawnFolder = gui.addFolder('Spawn');
+		const spawnFolder = gui.addFolder('Spawn a vehicle');
 		const spawnActions = {
-			'Spawn car': () => { scope.carSpawner?.start('car'); },
-			'Spawn truck': () => { scope.carSpawner?.start('truck'); },
-			'Spawn van': () => { scope.carSpawner?.start('van'); },
-			'Spawn coupe': () => { scope.carSpawner?.start('coupe'); },
-			'Spawn hatchback': () => { scope.carSpawner?.start('hatchback'); },
-			'Spawn offroad': () => { scope.carSpawner?.start('offroad'); }
+			'Car': () => { scope.carSpawner?.start('car'); },
+			'Truck': () => { scope.carSpawner?.start('truck'); },
+			'Van': () => { scope.carSpawner?.start('van'); },
+			'Coupe': () => { scope.carSpawner?.start('coupe'); },
+			'Hatchback': () => { scope.carSpawner?.start('hatchback'); },
+			'Off-road': () => { scope.carSpawner?.start('offroad'); }
 		};
-		spawnFolder.add(spawnActions, 'Spawn car');
-		spawnFolder.add(spawnActions, 'Spawn truck');
-		spawnFolder.add(spawnActions, 'Spawn van');
-		spawnFolder.add(spawnActions, 'Spawn coupe');
-		spawnFolder.add(spawnActions, 'Spawn hatchback');
-		spawnFolder.add(spawnActions, 'Spawn offroad');
+		for (const name of Object.keys(spawnActions)) spawnFolder.add(spawnActions, name);
 		spawnFolder.open();
 
-		// World
-		let worldFolder = gui.addFolder('World');
-		worldFolder.add(this.params, 'Time_Scale', 0, 1).listen()
-			.onChange((value) =>
-			{
-				scope.timeScaleTarget = value;
-			});
-		worldFolder.add(this.params, 'Sun_Elevation', 0, 180).listen()
-			.onChange((value) =>
-			{
-				scope.sky.phi = value;
-			});
-		worldFolder.add(this.params, 'Sun_Rotation', 0, 360).listen()
-			.onChange((value) =>
-			{
-				scope.sky.theta = value;
-			});
-		worldFolder.add(this.params, 'Day_Night_Cycle');
-		worldFolder.add(this.params, 'Day_Night_Speed', 0, 4);
-		worldFolder.add(this.params, 'Object_LOD');
-		worldFolder.add(this.params, 'Shadow_LOD');
-		worldFolder.add(this.params, 'Shadow_LOD_Distance', 20, 500);
-		worldFolder.add(this.params, 'Player_Vehicle_Collisions')
-			.onChange((value) => { scope.applyPlayerVehicleCollisions(value); });
-		worldFolder.add(this.params, 'Object_Render_Distance', 50, 1000);
+		const timeFolder = gui.addFolder('Time of day');
+		timeFolder.add(this.params, 'Sun_Elevation', 0, 180).name('Sun height').listen()
+			.onChange((value) => { scope.sky.phi = value; });
+		timeFolder.add(this.params, 'Sun_Rotation', 0, 360).name('Sun direction').listen()
+			.onChange((value) => { scope.sky.theta = value; });
+		timeFolder.add(this.params, 'Day_Night_Cycle').name('Day and night cycle');
+		timeFolder.add(this.params, 'Day_Night_Speed', 0, 4).name('Cycle speed');
+		timeFolder.add(this.params, 'Time_Scale', 0, 1).name('Game speed').listen()
+			.onChange((value) => { scope.timeScaleTarget = value; });
 
-		// Settings — grouped by purpose
-		const settingsFolder = gui.addFolder('Settings');
-
-		const displayFolder = settingsFolder.addFolder('Display');
-		displayFolder.addOptions(this.params, 'Light_Leak_Fix', [
-			{ label: 'OFF', value: 0 },
-			{ label: 'MEDIUM', value: 1 },
-			{ label: 'HIGH', value: 2 }
-		]).onChange((value) => { scope.setLightLeakFix(value); });
-		displayFolder.add(this.params, 'Render_Scale', 0.5, 1).step(0.05).onChange((value) => { scope.setRenderScale(value); });
-		displayFolder.add(this.params, 'Low_Power_Mode').onChange((value) => { scope.setLowPowerMode(value); scope.gui?.save(); });
-		displayFolder.add(this.params, 'Dynamic_Resolution').onChange(() => { scope.updateDynamicResolution(0); scope.gui?.save(); });
-		displayFolder.add(this.params, 'UI_Transparency', 0, 75).onChange(() => { scope.menuManager?.applyTransparency(); });
-		displayFolder.add(this.params, 'FXAA');
-		displayFolder.add(this.params, 'VSync');
-		displayFolder.add(this.params, 'Bloom');
-		displayFolder.add(this.params, 'Bloom_Strength', 0, 0.45).step(0.01);
-		displayFolder.add(this.params, 'Shadows').onChange((enabled) => { scope.setShadowsEnabled(enabled); });
-		const shadowFolder = displayFolder.addFolder('Shadows');
-		shadowFolder.add(this.params, 'Shadow_Map_Size', 512, 12288).step(512).onChange((value) => { scope.setShadowMapSize(value); });
-		shadowFolder.add(this.params, 'Shadow_Bias', -0.001, 0.001).step(0.00001).onChange((value) => { scope.setShadowBias(value); });
-		shadowFolder.add(this.params, 'Shadow_Normal_Bias', 0, 0.1).step(0.001).onChange((value) => { scope.setShadowNormalBias(value); });
-		shadowFolder.add(this.params, 'Shadow_Radius', 0, 8).onChange((value) => { scope.setShadowRadius(value); });
-		shadowFolder.add(this.params, 'Shadow_Distance', 50, 600).onChange((value) => { scope.setShadowDistance(value); });
-		shadowFolder.add(this.params, 'Shadow_Light_Intensity', 0, 5).onChange((value) => { scope.setShadowLightIntensity(value); });
-
-		const controlsFolder = settingsFolder.addFolder('Controls');
-		controlsFolder.add(this.params, 'Pointer_Lock').onChange((enabled) => { scope.inputManager.setPointerLock(enabled); });
-		controlsFolder.add(this.params, 'Mouse_Sensitivity', 0, 1)
-			.onChange((value) => { scope.cameraOperator.setSensitivity(value, value * 0.8); });
-		controlsFolder.add(this.params, 'Controller_Enabled');
-		controlsFolder.add(this.params, 'Controller_Deadzone', 0, .45).step(.01);
-		controlsFolder.add(this.params, 'Controller_Sensitivity', .1, 3).step(.05);
-		controlsFolder.add(this.params, 'Controller_Camera_Sensitivity', .1, 8).step(.1);
-		controlsFolder.add(this.params, 'Controller_Invert_Y');
-
-		const chatFolder = settingsFolder.addFolder('Chat');
-		chatFolder.add(this.params, 'Chat_Enabled').onChange(() => { scope.menuManager?.applyChatVisibility(); });
-		chatFolder.add(this.params, 'Chat_Proximity_Radius', 5, 150);
-
-		const voiceFolder = settingsFolder.addFolder('Voice');
-		voiceFolder.add(this.params, 'Voice_Enabled').onChange((enabled) => {
-			if (!enabled) scope.networkManager?.voice.stop();
-			else if (scope.networkManager?.inMultiplayer) scope.networkManager.voice.start();
-		});
-		voiceFolder.add(this.params, 'Push_To_Talk').onChange((enabled) => { scope.networkManager?.voice.setPushToTalk(enabled); });
-		voiceFolder.add(this.params, 'Voice_Mode', 0, 1).step(1)
-			.onChange((value) => { scope.networkManager?.voice.setMode(value === 0 ? 'proximity' : 'full'); });
-		voiceFolder.add(this.params, 'Voice_Proximity_Radius', 5, 150);
-		voiceFolder.add(this.params, 'Voice_Volume', 0, 1);
-
-		const debugFolder = settingsFolder.addFolder('Debug');
-		debugFolder.add(this.params, 'Debug_Physics').onChange((enabled) => { scope.setDebugPhysics(enabled); });
-		debugFolder.add(this.params, 'Debug_FPS').onChange((enabled) => { scope.setDebugFPS(enabled); });
-
-		settingsFolder.open();
-		displayFolder.open();
-
-		gui.open();
+		// Saved with the panel, edited in Settings (MenuManager). Ranges clamp restored values.
+		const persisted: [string, number?, number?][] = [
+			['Light_Leak_Fix'], ['Render_Scale', 0.5, 1], ['Low_Power_Mode'], ['Dynamic_Resolution'],
+			['UI_Transparency', 0, 75], ['FXAA'], ['VSync'], ['Bloom'], ['Bloom_Strength', 0, 0.45],
+			['Shadows'], ['Shadow_Map_Size', 512, 12288], ['Shadow_Bias', -0.001, 0.001], ['Shadow_Normal_Bias', 0, 0.1],
+			['Shadow_Radius', 0, 8], ['Shadow_Distance', 50, 600], ['Shadow_Light_Intensity', 0, 5],
+			['Object_LOD'], ['Shadow_LOD'], ['Shadow_LOD_Distance', 20, 500], ['Object_Render_Distance', 50, 1000],
+			['Player_Vehicle_Collisions'],
+			['Pointer_Lock'], ['Mouse_Sensitivity', 0, 1], ['Controller_Enabled'], ['Controller_Deadzone', 0, 0.45],
+			['Controller_Sensitivity', 0.1, 3], ['Controller_Camera_Sensitivity', 0.1, 8], ['Controller_Invert_Y'],
+			['Name_Tags'], ['Chat_Enabled'], ['Chat_Proximity_Radius', 5, 150],
+			['Voice_Enabled'], ['Push_To_Talk'], ['Voice_Mode', 0, 1], ['Voice_Proximity_Radius', 5, 150], ['Voice_Volume', 0, 1],
+			['Debug_Physics'], ['Debug_FPS'], ['Show_Control_Hints'],
+		];
+		for (const [key, min, max] of persisted) gui.persist(this.params, key, min, max);
 
 		// ?quality=low / ?quality=high in the URL forces low-power mode on / off
 		const quality = /[?&]quality=(low|high)/i.exec(window.location.search);
@@ -1096,6 +1075,7 @@ export class World
 
 		// Diagnostics
 		UIManager.setFPSVisible(this.params.Debug_FPS === true);
+		this.applyControlHints();
 		if (this.params.Debug_Physics === true)
 		{
 			if (this.cannonDebugRenderer === undefined || this.cannonDebugRenderer === null)

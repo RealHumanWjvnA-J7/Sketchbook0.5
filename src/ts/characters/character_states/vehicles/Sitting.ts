@@ -26,7 +26,7 @@ export class Sitting extends CharacterStateBase
 			},
 			{
 				keys: ['F'],
-				desc: 'Leave seat',
+				desc: 'Get out',
 			}
 		]);
 		

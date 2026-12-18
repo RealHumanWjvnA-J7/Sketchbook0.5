@@ -50,7 +50,7 @@ export class VoiceChat
 
 		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
 		{
-			this.network.notice('Voice chat needs getUserMedia (secure context).');
+			this.network.notice('Voice chat only works on a secure (https) page.');
 			return Promise.resolve();
 		}
 
@@ -66,10 +66,10 @@ export class VoiceChat
 			this.listenMembers();
 			this.positionTimer = window.setInterval(() => { this.publishPosition(); this.updateGains(); }, 250);
 			this.publishPosition();
-			this.network.notice('Voice chat on (' + this.mode + ').');
+			this.network.notice('Voice chat on: ' + (this.mode === 'full' ? 'you hear everyone.' : 'you hear players nearby.'));
 		}).catch((error) => {
 			console.warn('Voice chat unavailable', error);
-			this.network.notice('Microphone unavailable — voice chat off.');
+			this.network.notice('No microphone access, so voice chat is off.');
 		});
 	}
 

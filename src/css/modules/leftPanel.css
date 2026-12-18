@@ -1,50 +1,31 @@
-/* Left panel */
+/* Game notifications (InfoStack), top left, newest first. */
 
 .left-panel {
 	position: fixed;
-	height: calc(100% - 70px);
-	padding-top: 70px;
-	flex-direction: column;
-	display: flex;
-	justify-content: space-between;
-	pointer-events: none;
-	left: 0;
+	top: 16px;
+	left: 16px;
 	z-index: 41;
+	display: flex;
+	flex-direction: column;
+	width: min(360px, calc(100vw - 32px));
+	pointer-events: none;
+}
+
+body.fps-visible .left-panel {
+	top: 214px;
 }
 
 .left-panel .panel-segment {
-	flex-grow: 1;
-	flex-basis: 100px;
-	padding: 20px;
-	overflow: hidden;
-}
-
-.flex-bottom {
 	display: flex;
 	flex-direction: column;
-	justify-content: flex-end;
-}
-
-/* Console / info stack */
-
-.console-stack {
-	flex-basis: 60px;
+	align-items: flex-start;
+	gap: 6px;
 }
 
 .console-message {
-	background: #000;
-	border: 1px solid #444;
-	border-left: 3px solid #fff;
-	padding: 8px 12px;
-	margin-top: 6px;
-	max-width: 340px;
-	font-size: 14px;
-	line-height: 1.35;
-	align-self: flex-start;
+	max-width: 100%;
+	padding: 9px 12px 7px;
+	border-left: 4px solid #fff;
 	color: #fff;
-}
-
-.console-message.console-message-good,
-.console-message.console-message-warn {
-	border-left-color: #fff;
+	font: 600 14px/1.35 var(--font);
 }

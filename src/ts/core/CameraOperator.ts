@@ -200,7 +200,7 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 			},
 			{
 				keys: ['E', 'Q'],
-				desc: 'Move up / down'
+				desc: 'Up and down'
 			},
 			{
 				keys: ['Shift'],
@@ -208,7 +208,7 @@ export class CameraOperator implements IInputReceiver, IUpdatable
 			},
 			{
 				keys: ['Shift', '+', 'C'],
-				desc: 'Exit free camera mode'
+				desc: 'Leave free camera'
 			},
 		]);
 	}

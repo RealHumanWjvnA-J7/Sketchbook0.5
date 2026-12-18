@@ -30,6 +30,8 @@ export declare class GUIController {
     kind: 'boolean' | 'number' | 'numberRange' | 'string' | 'options' | 'function' | 'unknown';
     private changeHandlers;
     constructor(folder: GUIFolder, object: any, property: string, min?: number, max?: number, options?: GUIOption[]);
+    /** Override the label shown for this control (dat.gui's `.name()`). */
+    name(label: string): GUIController;
     onChange(handler: GUIChangeHandler): GUIController;
     step(value: number): GUIController;
     listen(): GUIController;
@@ -61,9 +63,19 @@ export declare class SketchbookGUI {
     savedSettings: {
         [key: string]: any;
     };
+    /** Values saved with the panel's own settings but edited elsewhere (the Settings menu). */
+    persisted: {
+        object: any;
+        property: string;
+    }[];
+    private headerElement;
+    private stateElement;
+    private expandedKey;
     private lastSavedJson;
     private lastSaveAt;
     constructor();
+    /** Restore and save `object[property]` with the panel's settings without showing a control for it. */
+    persist(object: any, property: string, min?: number, max?: number): void;
     addFolder(name: string): GUIFolder;
     add(object: any, property: string, min?: number, max?: number): GUIController;
     addOptions(object: any, property: string, options: GUIOption[]): GUIController;
@@ -72,6 +84,8 @@ export declare class SketchbookGUI {
     save(): void;
     open(): SketchbookGUI;
     close(): SketchbookGUI;
+    private setExpanded;
+    private collect;
     sync(): void;
     maybeSave(): void;
 }

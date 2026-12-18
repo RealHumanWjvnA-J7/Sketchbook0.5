@@ -1,4 +1,14 @@
-/* Base — flat black / white / greyscale */
+/* Base: flat black, white and greys. No radius, shadow, bevel or gradient anywhere. */
+
+:root {
+	--ink: #000;
+	--paper: #fff;
+	--concrete: #a6a6a6;	/* secondary text */
+	--kerb: #4d4d4d;	/* lines and control borders */
+	--tarmac: #1f1f1f;	/* hover fill, slider track */
+	--font: 'Overpass', 'Helvetica Neue', Arial, sans-serif;
+	--wordmark: 'Alfa Slab One', Georgia, serif;
+}
 
 * {
 	box-sizing: border-box;
@@ -17,7 +27,7 @@ body {
 	background-color: #000;
 	overflow: hidden;
 	margin: 0;
-	font-family: 'Solway', serif;
+	font-family: var(--font);
 	color: #fff;
 	user-select: none;
 	color-scheme: dark;
@@ -27,7 +37,7 @@ body {
 h1 {
 	font-weight: 400;
 	font-size: 50px;
-	font-family: 'Alfa Slab One', cursive;
+	font-family: var(--wordmark);
 }
 
 #canvas {
@@ -51,6 +61,7 @@ textarea {
 	border-radius: 0 !important;
 	box-shadow: none !important;
 	text-shadow: none !important;
+	font-family: var(--font);
 }
 
 a {
@@ -60,4 +71,57 @@ a {
 ::selection {
 	background: #fff;
 	color: #000;
+}
+
+/* A key on the keyboard or a controller button. */
+kbd {
+	display: inline-block;
+	min-width: 22px;
+	padding: 4px 6px 2px;
+	border: 1px solid var(--concrete);
+	color: #fff;
+	font: 700 12px/1 var(--font);
+	text-align: center;
+	white-space: nowrap;
+}
+
+/* Key hints for whatever the player controls right now (World.updateControls). */
+.control-hints {
+	position: absolute;
+	right: 16px;
+	bottom: 16px;
+	z-index: 44;
+	display: grid;
+	grid-template-columns: auto auto;
+	align-items: center;
+	gap: 6px 10px;
+	padding: 10px 12px 8px;
+	background: rgba(0, 0, 0, var(--ui-alpha));
+	font: 600 13px/1.2 var(--font);
+	pointer-events: none;
+}
+
+.control-hint-keys {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 3px;
+}
+
+.control-hint-join {
+	padding: 0 2px;
+	color: var(--concrete);
+	font-weight: 400;
+}
+
+.control-hint-desc {
+	color: #fff;
+}
+
+.control-hints:empty,
+body.menu-open .control-hints,
+body.panels-hidden .control-hints,
+body.hints-off .control-hints,
+body.sandbox-open .control-hints {
+	display: none;
 }

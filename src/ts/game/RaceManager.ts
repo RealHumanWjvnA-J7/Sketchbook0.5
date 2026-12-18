@@ -319,7 +319,7 @@ export class RaceManager implements IUpdatable
 
 		const scenario = this.world.scenarios.find((s) => s.id === scenarioID);
 		const title = scenario !== undefined ? (scenario.name || scenarioID) : scenarioID;
-		this.world.console?.addMessage('Race started: ' + title + ' — ' + this.lapsToFinish + ' laps, ' + this.participants.length + ' drivers.');
+		this.world.console?.addMessage(title + ': ' + this.lapsToFinish + ' laps, ' + this.participants.length + ' drivers. Go!');
 		return true;
 	}
 
@@ -573,8 +573,8 @@ export class RaceManager implements IUpdatable
 
 			if (participant.isPlayer)
 			{
-				this.world.console?.addMessage('Lap ' + participant.lap + ' — ' + formatTime(lapTime) +
-					' (best ' + (participant.bestLapTime === Number.POSITIVE_INFINITY ? '—' : formatTime(participant.bestLapTime)) + ')');
+				this.world.console?.addMessage('Lap ' + participant.lap + ' in ' + formatTime(lapTime) +
+					(participant.bestLapTime === Number.POSITIVE_INFINITY ? '.' : '. Best ' + formatTime(participant.bestLapTime) + '.'));
 			}
 
 			if (participant.lap >= this.lapsToFinish)
@@ -725,42 +725,40 @@ export class RaceManager implements IUpdatable
 		const scenario = this.world.scenarios.find((s) => s.id === this.scenarioID);
 		const title = scenario !== undefined ? (scenario.name || this.scenarioID) : (this.scenarioID || 'Race');
 
+		const finished = this.playerFinished || (playerParticipant !== undefined && playerParticipant.finished);
 		let html = '';
-		html += '<div class="race-hud-title">' + escapeHTML(title) + '</div>';
-		html += '<div class="race-hud-grid">';
-		html += hudCell('Position', String(position) + ' / ' + String(totalRacers));
-		html += hudCell('Lap', String(lapDisplay) + ' / ' + String(this.lapsToFinish));
-		html += hudCell('Checkpoint', String(checkpoint) + ' / ' + String(Math.max(0, checkpoints - 1)));
-		html += hudCell('Speed', String(Math.round(speedKmh)) + ' km/h');
+		html += '<div class="race-hud-head"><span class="race-hud-title">' + escapeHTML(title) + '</span>' +
+			'<span class="race-hud-cp">Checkpoint ' + checkpoint + ' of ' + Math.max(0, checkpoints - 1) + '</span></div>';
+		html += '<div class="race-hud-main">';
+		html += bigStat('Position', String(position), 'of ' + totalRacers);
+		html += bigStat('Lap', String(lapDisplay), 'of ' + this.lapsToFinish);
+		html += bigStat('This lap', currentLapTime > 0 || (playerParticipant !== undefined && !playerParticipant.finished) ? formatTime(currentLapTime) : '–');
+		html += bigStat('Speed', String(Math.round(speedKmh)), 'km/h');
 		html += '</div>';
 
 		html += '<div class="race-hud-times">';
-		html += timeRow('Current lap', currentLapTime > 0 || (playerParticipant !== undefined && !playerParticipant.finished) ? formatTime(currentLapTime) : '—');
-		html += timeRow('Last lap', playerParticipant !== undefined && playerParticipant.lastLapTime > 0 ? formatTime(playerParticipant.lastLapTime) : '—');
-		html += timeRow('Best lap', bestLap !== null && bestLap !== Number.POSITIVE_INFINITY && bestLap > 0 ? formatTime(bestLap) : '—');
-		html += timeRow('Total', formatTime(this.raceTime));
+		html += timeRow('Last lap', playerParticipant !== undefined && playerParticipant.lastLapTime > 0 ? formatTime(playerParticipant.lastLapTime) : '–');
+		html += timeRow('Best lap', bestLap !== null && bestLap !== Number.POSITIVE_INFINITY && bestLap > 0 ? formatTime(bestLap) : '–');
+		html += timeRow('Race time', formatTime(this.raceTime));
 		html += '</div>';
 
-		html += '<div class="race-hud-standings"><div class="race-hud-subtitle">Standings</div>';
-		html += '<table><tbody>';
+		html += '<ol class="race-hud-standings">';
 		for (const standing of standings)
 		{
-			html += '<tr class="' + (standing.isPlayer ? 'race-hud-you' : '') + (standing.finished ? ' race-hud-finished' : '') + '">' +
-				'<td class="race-hud-pos">' + standing.position + '</td>' +
-				'<td class="race-hud-name">' + escapeHTML(standing.name) + '</td>' +
-				'<td class="race-hud-lap">' + (standing.finished ? 'Finished' : 'L' + (standing.lap + 1) + ' CP' + standing.nextCheckpoint) + '</td>' +
-				'<td class="race-hud-time">' + (standing.finished ? formatTime(standing.finishTime) : '') + '</td>' +
-				'</tr>';
+			html += '<li class="' + (standing.isPlayer ? 'race-hud-you' : '') + (standing.finished ? ' race-hud-finished' : '') + '">' +
+				'<span class="race-hud-pos">' + standing.position + '</span>' +
+				'<span class="race-hud-name">' + escapeHTML(standing.isPlayer ? 'You' : standing.name) + '</span>' +
+				'<span class="race-hud-lap">' + (standing.finished ? formatTime(standing.finishTime) : 'Lap ' + (standing.lap + 1)) + '</span>' +
+				'</li>';
 		}
-		html += '</tbody></table></div>';
+		html += '</ol>';
 
-		if (this.playerFinished || (playerParticipant !== undefined && playerParticipant.finished))
+		if (finished)
 		{
 			const myPosition = player !== undefined ? player.position : 0;
 			html += '<div class="race-hud-banner">' +
-				(myPosition === 1 ? 'Victory!' : 'Race complete') +
-				'<span>' + positionName(myPosition) + ' place</span>' +
-				'<small>Shift + R to restart</small></div>';
+				'<strong>' + (myPosition === 1 ? 'You won' : 'You finished ' + positionName(myPosition)) + '</strong>' +
+				'<span><kbd>Shift</kbd> + <kbd>R</kbd> races again</span></div>';
 		}
 
 		if (html !== this.lastHudHtml)
@@ -825,11 +823,11 @@ export function positionName(position: number): string
 	return String(n) + suffix;
 }
 
-function hudCell(label: string, value: string, sub?: string): string
+function bigStat(label: string, value: string, unit?: string): string
 {
-	return '<div class="race-hud-cell"><span class="race-hud-label">' + escapeHTML(label) + '</span>' +
-		'<span class="race-hud-value">' + escapeHTML(value) + '</span>' +
-		(sub !== undefined ? '<span class="race-hud-sub">' + escapeHTML(sub) + '</span>' : '') + '</div>';
+	return '<div class="race-hud-stat"><span class="race-hud-value">' + escapeHTML(value) +
+		(unit !== undefined ? '<small>' + escapeHTML(unit) + '</small>' : '') + '</span>' +
+		'<span class="race-hud-label">' + escapeHTML(label) + '</span></div>';
 }
 
 function timeRow(label: string, value: string): string

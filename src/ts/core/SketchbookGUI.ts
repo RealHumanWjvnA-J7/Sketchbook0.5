@@ -50,7 +50,7 @@ export class GUIController
 
 		this.labelElement = document.createElement('label');
 		this.labelElement.className = 'sb-gui-label';
-		this.labelElement.textContent = property.replace(/_/g, ' ');
+		this.labelElement.textContent = prettyName(property);
 		this.rowElement.appendChild(this.labelElement);
 
 		const value = object[property];
@@ -87,7 +87,7 @@ export class GUIController
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.className = 'sb-gui-button';
-			button.textContent = property.replace(/_/g, ' ');
+			button.textContent = prettyName(property);
 			button.addEventListener('click', () => {
 				const fn = this.object[this.property];
 				if (typeof fn === 'function') fn.call(this.object);
@@ -201,6 +201,14 @@ export class GUIController
 			this.rowElement.appendChild(span);
 			this.widget = span;
 		}
+	}
+
+	/** Override the label shown for this control (dat.gui's `.name()`). */
+	public name(label: string): GUIController
+	{
+		if (this.labelElement !== null) this.labelElement.textContent = label;
+		else if (this.kind === 'function') this.widget.textContent = label;
+		return this;
 	}
 
 	public onChange(handler: GUIChangeHandler): GUIController
@@ -367,6 +375,11 @@ export class SketchbookGUI
 	public storageKey: string = 'sketchbook.gui.settings';
 
 	public savedSettings: { [key: string]: any } = {};
+	/** Values saved with the panel's own settings but edited elsewhere (the Settings menu). */
+	public persisted: { object: any, property: string }[] = [];
+	private headerElement: HTMLButtonElement;
+	private stateElement: HTMLElement;
+	private expandedKey: string = 'sketchbook.gui.expanded';
 	private lastSavedJson: string = '';
 	private lastSaveAt: number = 0;
 
@@ -378,18 +391,29 @@ export class SketchbookGUI
 		this.element.id = 'dat-gui-container';
 		this.element.className = 'sketchbook-gui';
 
-		const header = document.createElement('div');
-		header.className = 'sb-gui-header';
-		header.innerHTML =
-			'<span class="sb-gui-title">Sketchbook</span>' +
-			'<span class="sb-gui-badge">Controls</span>';
-		this.element.appendChild(header);
+		// The header is the show / hide switch: the panel starts folded away to keep the view clear.
+		this.headerElement = document.createElement('button');
+		this.headerElement.type = 'button';
+		this.headerElement.className = 'sb-gui-header';
+		const title = document.createElement('span');
+		title.className = 'sb-gui-title';
+		title.textContent = 'Sandbox';
+		this.stateElement = document.createElement('span');
+		this.stateElement.className = 'sb-gui-state';
+		this.headerElement.appendChild(title);
+		this.headerElement.appendChild(this.stateElement);
+		this.headerElement.addEventListener('click', () => { if (this.opened) this.close(); else this.open(); });
+		this.element.appendChild(this.headerElement);
 
 		this.scrollElement = document.createElement('div');
 		this.scrollElement.className = 'sb-gui-scroll';
 		this.element.appendChild(this.scrollElement);
 
 		document.body.appendChild(this.element);
+
+		let expanded = false;
+		try { expanded = window.localStorage.getItem(this.expandedKey) === '1'; } catch (e) { /* storage unavailable */ }
+		this.setExpanded(expanded, false);
 
 		// Sync `.listen()` controllers + externally changed params
 		const syncLoop = () =>
@@ -398,6 +422,13 @@ export class SketchbookGUI
 			requestAnimationFrame(syncLoop);
 		};
 		requestAnimationFrame(syncLoop);
+	}
+
+	/** Restore and save `object[property]` with the panel's settings without showing a control for it. */
+	public persist(object: any, property: string, min?: number, max?: number): void
+	{
+		restoreSavedValue(this, object, property, min, max);
+		this.persisted.push({ object, property });
 	}
 
 	public addFolder(name: string): GUIFolder
@@ -437,8 +468,7 @@ export class SketchbookGUI
 
 	public save(): void
 	{
-		const data: { [key: string]: any } = {};
-		collectScalarControllers(this.folders, data);
+		const data = this.collect();
 		const json = JSON.stringify(data);
 		this.lastSavedJson = json;
 		this.savedSettings = data;
@@ -448,16 +478,35 @@ export class SketchbookGUI
 
 	public open(): SketchbookGUI
 	{
-		this.opened = true;
-		this.element.classList.add('sb-gui-root-open');
+		this.setExpanded(true, true);
 		return this;
 	}
 
 	public close(): SketchbookGUI
 	{
-		this.opened = false;
-		this.element.classList.remove('sb-gui-root-open');
+		this.setExpanded(false, true);
 		return this;
+	}
+
+	private setExpanded(expanded: boolean, remember: boolean): void
+	{
+		this.opened = expanded;
+		this.element.classList.toggle('sb-gui-expanded', expanded);
+		document.body.classList.toggle('sandbox-open', expanded);
+		this.headerElement.setAttribute('aria-expanded', String(expanded));
+		this.stateElement.textContent = expanded ? 'Hide' : 'Show';
+		if (remember)
+		{
+			try { window.localStorage.setItem(this.expandedKey, expanded ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+		}
+	}
+
+	private collect(): { [key: string]: any }
+	{
+		const data: { [key: string]: any } = {};
+		collectScalarControllers(this.folders, data);
+		for (const entry of this.persisted) collectValue(entry.object, entry.property, data);
+		return data;
 	}
 
 	public sync(): void
@@ -468,8 +517,7 @@ export class SketchbookGUI
 
 	public maybeSave(): void
 	{
-		const data: { [key: string]: any } = {};
-		collectScalarControllers(this.folders, data);
+		const data = this.collect();
 		const json = JSON.stringify(data);
 		if (json === this.lastSavedJson) return;
 
@@ -490,14 +538,26 @@ function collectScalarControllers(folders: GUIFolder[], data: { [key: string]: a
 		for (const controller of folder.controllers)
 		{
 			if (controller.kind === 'function' || controller.kind === 'unknown') continue;
-			const value = controller.object[controller.property];
-			if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string')
-			{
-				if (typeof value !== 'number' || isFinite(value)) data[controller.property] = value;
-			}
+			collectValue(controller.object, controller.property, data);
 		}
 		for (const child of folder.folders) collectScalarControllers([child], data);
 	}
+}
+
+function collectValue(object: any, property: string, data: { [key: string]: any }): void
+{
+	const value = object[property];
+	if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string')
+	{
+		if (typeof value !== 'number' || isFinite(value)) data[property] = value;
+	}
+}
+
+/** `Spawn_car` -> `Spawn car`: underscores become spaces, first letter capitalised, the rest left as written. */
+function prettyName(property: string): string
+{
+	const text = property.replace(/_/g, ' ');
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function readSavedSettings(storageKey: string): { [key: string]: any }

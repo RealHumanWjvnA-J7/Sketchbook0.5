@@ -17,6 +17,7 @@ export type SpawnVehicleType = 'car' | 'truck' | 'van' | 'coupe' | 'hatchback' |
 
 function vehicleLabel(type: SpawnVehicleType): string
 {
+	if (type === 'offroad') return 'Off-road';
 	return type.charAt(0).toUpperCase() + type.slice(1);
 }
 
@@ -88,7 +89,6 @@ export class CarSpawner implements IUpdatable
 		this.hintElement = document.createElement('div');
 		this.hintElement.id = 'car-spawner-hint';
 		this.hintElement.className = 'car-spawner-hint';
-		this.hintElement.textContent = 'Car spawner — move mouse to aim · click to place · Esc cancel · B toggles';
 		this.hintElement.style.display = 'none';
 		document.body.appendChild(this.hintElement);
 
@@ -160,8 +160,8 @@ export class CarSpawner implements IUpdatable
 
 		if (this.hintElement !== null)
 		{
-			this.hintElement.style.display = 'block';
-			this.hintElement.textContent = vehicleLabel(vehicleType) + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
+			this.hintElement.style.display = 'flex';
+			this.hintElement.innerHTML = this.hintHTML(false);
 		}
 
 		// Unlock the mouse
@@ -268,11 +268,11 @@ export class CarSpawner implements IUpdatable
 			vehicle.collision.wakeUp();
 			this.world.add(vehicle);
 
-			this.world.console?.addMessage(vehicleLabel(vehicleType) + ' spawned. Press F near a vehicle to enter · R resets flip.');
+			this.world.console?.addMessage(vehicleLabel(vehicleType) + ' placed. Walk up and press F to drive it.');
 		}, undefined, (error) =>
 		{
 			console.error('CarSpawner: failed to load vehicle model', error);
-			this.world.console?.addMessage('Vehicle spawn failed — model could not be loaded.');
+			this.world.console?.addMessage('That vehicle didn\'t load. Try again.');
 		});
 	}
 
@@ -289,9 +289,15 @@ export class CarSpawner implements IUpdatable
 	{
 		if (this.hintElement === null || this.lastBlockedHint === blocked) return;
 		this.lastBlockedHint = blocked;
-		this.hintElement.textContent = blocked
-			? vehicleLabel(this.vehicleType) + ' spawner — blocked here, move aim · click to place · Esc cancel · B toggles'
-			: vehicleLabel(this.vehicleType) + ' spawner — move mouse to aim · click to place · Esc cancel · B toggles';
+		this.hintElement.innerHTML = this.hintHTML(blocked);
+	}
+
+	/** "Truck  Aim with the mouse  [Click] Place  [Esc] Cancel" (only fixed strings, no user text). */
+	private hintHTML(blocked: boolean): string
+	{
+		return '<strong>' + vehicleLabel(this.vehicleType) + '</strong>' +
+			'<span' + (blocked ? ' class="blocked">No room here, aim somewhere else' : '>Aim with the mouse') + '</span>' +
+			'<span><kbd>Click</kbd> Place</span><span><kbd>Esc</kbd> Cancel</span>';
 	}
 
 	private snapToGround(point: THREE.Vector3): THREE.Vector3 | null

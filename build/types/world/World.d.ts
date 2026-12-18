@@ -61,6 +61,9 @@ export declare class World {
     updatables: IUpdatable[];
     menuVisible: boolean;
     private lastScenarioID;
+    private menuRenderAt;
+    /** Id of the map that was launched last (undefined before the first one). */
+    get currentScenarioID(): string;
     private dayNightPhase;
     private frameChannel;
     private shadowLastUpdate;
@@ -111,7 +114,12 @@ export declare class World {
     applyPlayerVehicleCollisions(enabled?: boolean): void;
     toggleMenu(): void;
     setMenuVisible(visible: boolean): void;
-    updateControls(controls: any): void;
+    /** Key hints in the bottom-right corner for whatever the player controls right now. */
+    updateControls(controls: {
+        keys: string[];
+        desc: string;
+    }[]): void;
+    applyControlHints(): void;
     private generateHTML;
     private createParamsGUI;
     applyRestoredSettings(): void;

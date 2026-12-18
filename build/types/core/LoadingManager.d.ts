@@ -10,6 +10,8 @@ export declare class LoadingManager {
     constructor(world: World);
     loadGLTF(path: string, onLoadingFinished: (gltf: any) => void): void;
     addLoadingEntry(path: string): LoadingTrackerEntry;
+    /** Fill the loading bar and name the percentage. */
+    private showProgress;
     doneLoading(trackerEntry: LoadingTrackerEntry): void;
     createWelcomeScreenCallback(scenario: Scenario): void;
     private getLoadingPercentage;
