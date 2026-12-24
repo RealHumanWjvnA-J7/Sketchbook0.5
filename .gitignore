@@ -7,3 +7,5 @@ node_modules
 .env.*
 .firebase
 /site/projects/Sketchbook0.5/
+
+/site/projects/fpc-web/

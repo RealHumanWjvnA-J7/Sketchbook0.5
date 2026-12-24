@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>First Person Controller</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #101216; color: #ddd; font: 16px system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100% !important; height: 100% !important; display: block; outline: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading…</div>
+  <script type="module">
+    import init, { drop_file } from "./pkg/first-person-controller.js";
+
+    // files dropped on the page go to the map editor
+    addEventListener("dragover", (e) => e.preventDefault());
+    addEventListener("drop", async (e) => {
+      e.preventDefault();
+      for (const file of e.dataTransfer.files) {
+        drop_file(file.name, new Uint8Array(await file.arrayBuffer()));
+      }
+    });
+
+    init().catch((e) => {
+      // winit leaves its event loop by throwing; that one is expected
+      if (String(e).includes("Using exceptions for control flow")) return;
+      console.error(e);
+      const note = document.getElementById("loading");
+      if (note) note.textContent = "The game could not start: " + e;
+    });
+  </script>
+</body>
+</html>

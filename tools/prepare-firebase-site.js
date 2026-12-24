@@ -26,3 +26,14 @@ fs.cpSync(
 );
 
 console.log('Prepared Firebase site at ' + path.relative(root, projectRoot));
+
+// FPC (external/fpc-web, built output vendored from the fpc-web project) at /projects/fpc-web/.
+const fpcSource = path.join(root, 'external', 'fpc-web');
+const fpcRoot = path.join(siteRoot, 'projects', 'fpc-web');
+if (fs.existsSync(path.join(fpcSource, 'index.html'))) {
+	fs.rmSync(fpcRoot, { recursive: true, force: true });
+	fs.cpSync(fpcSource, fpcRoot, { recursive: true });
+	console.log('Prepared Firebase site at ' + path.relative(root, fpcRoot));
+} else {
+	console.warn('FPC output missing at ' + path.relative(root, fpcSource) + ' — skipping fpc-web.');
+}
