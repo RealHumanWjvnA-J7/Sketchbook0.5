@@ -37,3 +37,14 @@ if (fs.existsSync(path.join(fpcSource, 'index.html'))) {
 } else {
 	console.warn('FPC output missing at ' + path.relative(root, fpcSource) + ' — skipping fpc-web.');
 }
+
+// Unofficial community mod page for Project C.A.R.L. (external/carl-community-mod) at /projects/carl-community-mod/.
+const carlSource = path.join(root, 'external', 'carl-community-mod');
+const carlRoot = path.join(siteRoot, 'projects', 'carl-community-mod');
+if (fs.existsSync(path.join(carlSource, 'index.html'))) {
+	fs.rmSync(carlRoot, { recursive: true, force: true });
+	fs.cpSync(carlSource, carlRoot, { recursive: true });
+	console.log('Prepared Firebase site at ' + path.relative(root, carlRoot));
+} else {
+	console.warn('Mod page missing at ' + path.relative(root, carlSource) + ' — skipping carl-community-mod.');
+}
