@@ -15,6 +15,18 @@
   <script type="module">
     import init, { drop_file } from "./pkg/first-person-controller.js";
 
+    // Ctrl+W closes tabs, and a page can't block that outside fullscreen.
+    // In fullscreen Chrome and Edge hand the keys to the game; elsewhere we ask first.
+    addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = ""; });
+    addEventListener("keydown", (e) => { if (e.ctrlKey && !["F5", "KeyR"].includes(e.code)) e.preventDefault(); }, true);
+    document.addEventListener("fullscreenchange", () => {
+      if (document.fullscreenElement) {
+        navigator.keyboard?.lock?.(["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyR", "KeyF", "KeyG", "Space"]).catch(() => {});
+      } else {
+        navigator.keyboard?.unlock?.();
+      }
+    });
+
     // files dropped on the page go to the map editor
     addEventListener("dragover", (e) => e.preventDefault());
     addEventListener("drop", async (e) => {
