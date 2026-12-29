@@ -4,9 +4,9 @@ window.MOD = {
   downloadUrl: "",
   // Link to the original developer's official page. Empty = plain-text credit.
   originalUrl: "",
-  // Link to this mod's GitHub repository, once it is public. Empty = hidden.
-  // Also shows rights holders where to ask for changes or removal.
-  repoUrl: "",
+  // Public GitHub repository that holds the download. Its issues page is where
+  // rights holders are asked to request changes or removal. Empty = hidden.
+  repoUrl: "https://github.com/RealHumanWjvnA-J7/realhumanname-website",
   // What your mod changes, one string per line. Empty = section is hidden.
   changes: []
 };
