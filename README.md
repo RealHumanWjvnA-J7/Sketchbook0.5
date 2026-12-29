@@ -246,6 +246,8 @@ npx firebase-tools@11.24.0 deploy --only database   # deploy RTDB rules after ed
 npm run deploy:all       # hosting + database + firestore rules + functions (needs Blaze for functions)
 ```
 
+The website/hub page now lives in its own repo (`realhumanname-website`, sibling checkout) — it deploys to the same Firebase site and assembles `site/projects/…` from this repo, so deploy the live site from there (`npm run deploy:firebase` in that repo). This repo's own `deploy:firebase` no longer contains the hub page.
+
 Live URLs: hub `https://realhumanname.web.app/`, game `https://realhumanname.web.app/projects/Sketchbook0.5/`, GitHub Pages mirror `https://realhumanwjvna-j7.github.io/Sketchbook0.5/`. GitHub Actions build/deploy Pages on push to `main`. Firebase projects: hosting site `realhumanname`, RTDB project `multiplayer-626a6`. After any source change: rebuild, verify no `webpack-dev-server/client` string in `build/sketchbook.min.js`, `git diff --check`, commit the generated `build/` outputs too (they are tracked), push, redeploy Firebase, and verify the live bundle + `world.glb` markers.
 
 ### Multiplayer model (Firebase Realtime Database, guest mode)
